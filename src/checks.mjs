@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { run, git, tail, pick, lastJson, matchAny, onRemote } from './util.mjs';
+import { run, git, tail, pick, lastJson, matchAny, onRemote, sha256 } from './util.mjs';
 
 /** The machine a metric runs on: 1-minute load average and CPU count. verifyTask takes a replacement as `machine`. */
 export const readMachine = () => ({ load1: os.loadavg()[0], cpus: os.cpus().length });
@@ -95,7 +95,7 @@ export function failingTests(text, cap = FAILING_CAP) {
   return all.length > cap ? { failing: all.slice(0, cap), failing_total: all.length } : { failing: all };
 }
 
-const ev = (r) => ({ cmd: r.cmd, exit: r.exit, ms: r.ms, counts: r.counts, timedOut: r.timedOut, ...failingTests(r.stdout + '\n' + r.stderr), out_tail: tail(r.stdout + (r.stderr ? '\n[stderr]\n' + r.stderr : ''), 1200) });
+const ev = (r) => ({ cmd: r.cmd, exit: r.exit, ms: r.ms, counts: r.counts, timedOut: r.timedOut, output_sha256: sha256(r.stdout + '\n' + r.stderr), ...failingTests(r.stdout + '\n' + r.stderr), out_tail: tail(r.stdout + (r.stderr ? '\n[stderr]\n' + r.stderr : ''), 1200) });
 /** "12 tests failed: a, b, ... and 2 more" from a run's evidence (first 10 names), or '' when it names none. */
 const named = (e) => {
   const n = e.failing_total ?? e.failing.length, show = e.failing.slice(0, 10);

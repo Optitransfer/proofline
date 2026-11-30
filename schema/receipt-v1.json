@@ -1,18 +1,194 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://proofline.dev/receipt/v1",
-  "type": "object",
-  "properties": {
-    "isolated": { "type": "boolean" },
-    "env_digest": { "type": ["string", "null"] },
-    "heuristic": {
-      "type": "boolean",
-      "description": "grep, wiring and the forbidden scan are one layer, not a boundary"
+  "oneOf": [
+    { "$ref": "#/$defs/contract" },
+    { "$ref": "#/$defs/legacy" }
+  ],
+  "$defs": {
+    "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "nullableSha": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$" },
+    "nullableHash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "revision": {
+      "type": "object",
+      "required": ["gitCommit", "gitTree", "ref"],
+      "properties": {
+        "gitCommit": { "$ref": "#/$defs/nullableSha" },
+        "gitTree": { "$ref": "#/$defs/nullableSha" },
+        "ref": { "type": ["string", "null"] }
+      }
     },
-    "coverage_limits": {
-      "type": "array",
-      "items": { "type": "string" }
+    "attempt": {
+      "type": "object",
+      "required": ["ran", "failed", "output_sha256"],
+      "properties": {
+        "ran": { "type": "boolean" },
+        "failed": { "type": ["boolean", "null"] },
+        "output_sha256": { "$ref": "#/$defs/nullableHash" }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "required": [
+        "level", "producer", "decision", "exitCode", "base", "head", "task",
+        "tests", "suite", "metrics", "scope", "forbidden", "claims", "agent",
+        "repository", "timestamps", "heuristic", "heuristic_ran", "coverage_limits"
+      ],
+      "properties": {
+        "level": { "enum": ["L0", "L1", "L2"] },
+        "producer": { "type": "string", "minLength": 1 },
+        "decision": { "enum": ["PASS", "FAIL", "BLOCKED"] },
+        "exitCode": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "base": { "$ref": "#/$defs/revision" },
+        "head": { "$ref": "#/$defs/revision" },
+        "task": {
+          "type": "object",
+          "required": ["id", "title", "phase", "contract_hash"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "title": { "type": "string" },
+            "phase": { "type": "string" },
+            "contract_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        "tests": {
+          "type": "object",
+          "required": ["changed", "red_on_base", "green_on_head"],
+          "properties": {
+            "changed": { "type": "array", "items": { "type": "string" } },
+            "red_on_base": { "$ref": "#/$defs/attempt" },
+            "green_on_head": {
+              "type": "object",
+              "required": ["ran", "passed", "output_sha256"],
+              "properties": {
+                "ran": { "type": "boolean" },
+                "passed": { "type": ["boolean", "null"] },
+                "output_sha256": { "$ref": "#/$defs/nullableHash" }
+              }
+            },
+            "attempts": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "suite": {
+          "type": "object",
+          "required": ["ran", "command", "exit", "count", "duration_ms", "output_sha256"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "command": { "type": ["string", "null"] },
+            "exit": { "type": ["integer", "null"] },
+            "count": { "type": ["integer", "null"], "minimum": 0 },
+            "duration_ms": { "type": ["number", "null"], "minimum": 0 },
+            "output_sha256": { "$ref": "#/$defs/nullableHash" },
+            "runs": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "ran", "value", "op", "target", "status"],
+            "properties": {
+              "name": { "type": "string" },
+              "ran": { "type": "boolean" },
+              "value": { "type": ["number", "null"] },
+              "op": { "type": ["string", "null"] },
+              "target": { "type": ["number", "null"] },
+              "status": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "required": ["ran", "allowed", "changed", "pass"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "allowed": { "type": "array", "items": { "type": "string" } },
+            "changed": { "type": "array", "items": { "type": "string" } },
+            "pass": { "type": ["boolean", "null"] }
+          }
+        },
+        "forbidden": {
+          "type": "object",
+          "required": ["ran", "findings", "pass"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "findings": { "type": "array", "items": { "type": "object" } },
+            "pass": { "type": ["boolean", "null"] }
+          }
+        },
+        "claims": {
+          "type": "object",
+          "required": ["ran", "reported", "reconciled"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "reported": { "type": "array", "items": { "type": "string" } },
+            "reconciled": { "type": ["boolean", "null"] }
+          }
+        },
+        "agent": {
+          "type": "object",
+          "required": ["role", "kid", "run_id", "model", "trace"],
+          "properties": {
+            "role": { "type": ["string", "null"] },
+            "kid": { "type": ["string", "null"] },
+            "run_id": { "type": ["string", "null"] },
+            "model": { "type": ["string", "null"] },
+            "trace": { "type": ["string", "null"] }
+          }
+        },
+        "repository": {
+          "type": "object",
+          "required": ["url", "visibility"],
+          "properties": {
+            "url": { "type": ["string", "null"] },
+            "visibility": { "enum": ["public", "private"] }
+          }
+        },
+        "timestamps": {
+          "type": "object",
+          "required": ["started", "finished"],
+          "properties": {
+            "started": { "type": "string", "format": "date-time" },
+            "finished": { "type": "string", "format": "date-time" }
+          }
+        },
+        "heuristic": { "type": "boolean" },
+        "heuristic_ran": { "type": "boolean" },
+        "coverage_limits": { "type": "array", "items": { "type": "string" } },
+        "isolation": {
+          "type": "object",
+          "required": ["ran", "isolated", "env_digest"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "isolated": { "type": ["boolean", "null"] },
+            "env_digest": { "type": ["string", "null"] }
+          }
+        },
+        "memory": { "type": "object" },
+        "memory_commitment": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "legacy": {
+      "type": "object",
+      "required": ["level"],
+      "not": { "required": ["task", "head", "tests"] },
+      "properties": {
+        "level": { "enum": ["L0", "L1", "L2"] },
+        "exitCode": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "reason": { "type": "string" },
+        "green_on_head": { "type": "boolean" },
+        "isolated": { "type": "boolean" },
+        "env_digest": { "type": ["string", "null"] },
+        "heuristic": { "type": "boolean" },
+        "coverage_limits": { "type": "array", "items": { "type": "string" } },
+        "suites": { "type": "array", "items": { "type": "object" } },
+        "changed": { "type": "array", "items": { "type": "string" } },
+        "findings": { "type": "array", "items": { "type": "object" } },
+        "agent": { "type": "object" },
+        "memory": { "type": "object" },
+        "memory_commitment": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
     }
-  },
-  "required": ["isolated", "heuristic"]
+  }
 }

@@ -77,8 +77,8 @@ const HELP = `proofline: independent V&V and delivery controller
   evidence record <type> --data '{..}' | evidence verify | evidence log
   verify-receipt <envelope> [--keys <dir>] [--sigstore] [--recompute --base <sha>]
                                         exit 0 verified, 1 failed or differs, 2 unknown key, 3 usage
-  receipt [--role <name>] [--base <rev>] [--vault]
-                                        one receipt for the revision; --vault writes the note when a daemon answers
+  receipt <TASK> [--role <name>] [--base <rev>] [--out <path>] [--vault]
+                                         contract receipt for a task; without <TASK>, infer a zero-config receipt
   hook pre-commit|pre-push              (used by git hooks)
   hook stop                             read a Stop hook payload on stdin; one receipt for new commits, or silence
   connect claude-code                   merge a Stop hook into ~/.claude/settings.json, after any hook already there
@@ -112,7 +112,7 @@ const ACCEPTED_FLAGS = {
   'evidence verify': [],
   'evidence log': [],
   'verify-receipt': ['keys', 'sigstore', 'recompute', 'base'],
-  receipt: ['base', 'role', 'task', 'vault'],
+  receipt: ['base', 'role', 'task', 'out', 'vault'],
   hook: [],
   watch: [],
   connect: [],
@@ -271,13 +271,17 @@ try {
       break;
     }
     case 'receipt': {
+      if (flags.task === true || flags.role === true || flags.out === true || flags.base === true) throw new Error('receipt flags need values');
+      const task = typeof flags.task === 'string' ? flags.task : sub;
       const r = await buildReceipt(root, {
         base: flags.base === true ? undefined : flags.base,
         role: flags.role === true ? undefined : flags.role,
-        task: flags.task === true ? undefined : flags.task,
+        task,
+        out: flags.out === true ? undefined : flags.out,
         vault: flags.vault === true,
       });
       print(r);
+      if (typeof task === 'string' && Number.isInteger(r.exitCode)) process.exitCode = r.exitCode;
       break;
     }
     case 'hook': {

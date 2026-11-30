@@ -41,6 +41,7 @@
   "files": [
     "bin",
     "src",
+    "schema",
     "docs",
     "AGENTS.md",
     "README.md",
@@ -55,6 +56,9 @@
     "demo": "node examples/demo/demo.mjs",
     "self-gate": "node bin/proofline.mjs gate PL-SELF --skip-pushed",
     "mcp": "node bin/proofline.mjs mcp"
+  },
+  "dependencies": {
+    "@optitransfer/agentkey": "0.1.1"
   },
   "devDependencies": {
     "@optitransfer/agentkey": "0.1.1",

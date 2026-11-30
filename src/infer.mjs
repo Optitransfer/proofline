@@ -40,8 +40,9 @@ export function nodeCommand(pkg) {
 
 function toolchainOk(bin) {
   if (!bin) return true;
-  const r = spawnSync('bash', ['-lc', `command -v ${bin}`], { encoding: 'utf8' });
-  return r.status === 0;
+  const args = bin === 'go' ? ['version'] : ['--version'];
+  const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 5000 });
+  return r.status === 0 && !r.error;
 }
 
 function parseJson(text) {

@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { receiptZeroConfig } from '../src/infer.mjs';
 
 const sh = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
-const present = (bin) => spawnSync('bash', ['-lc', `command -v ${bin}`], { encoding: 'utf8' }).status === 0;
+const present = (bin) => spawnSync(bin, bin === 'go' ? ['version'] : ['--version'], { encoding: 'utf8', timeout: 5000 }).status === 0;
 
 function fresh() {
   const r = fs.mkdtempSync(path.join(os.tmpdir(), 'pl-tc-'));

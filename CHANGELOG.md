@@ -7,6 +7,12 @@ All notable project changes are recorded here. Dates use ISO 8601 (`YYYY-MM-DD`)
 ### Added
 
 - `proofline contract decompose <scope.json> [--out <proposal.json>] [--against a.json,b.json] [--check] [--lint-warn]` turns a scope file (`proofline-scope/1`: an id prefix, tasks with title, acceptance checks, requirement ids, dependencies and an owner placeholder, plus shared defaults and criteria put before or after each task's own) into an unsigned proposal that `contract merge` accepts. The output is byte-stable: fixed key order, criterion ids `<task>-AC01...`, two-space JSON and a final newline, and the command prints its sha256. A duplicate id (in the scope or in an `--against` contract), an unknown dependency, a cycle and a task `contract validate` would refuse are refused and nothing is written. It never writes `proofline.json` or a `.sig`. `--check` exits 1 when the `--out` file differs from what the scope gives. `docs/DECOMPOSITION.md` describes the process from scope file to proposal PR, fold with `merge`, `sign` and `verify-sig`, with a CI job. The toy fixture is `fixtures/decompose/`.
+- Contract-mode `proofline receipt <TASK>` reruns a task's checks, records revision-bound evidence in a v1 in-toto predicate, signs the envelope with the configured agentkey role, and writes it under `.proofline/receipts/`. Without a usable role key it emits an unsigned L0 receipt, explains the reason on stderr, and preserves the verifier exit code.
+- The receipt schema describes contract evidence, subject binding, public/private repository naming, and the distinction between L0 unsigned and L1 agent-signed receipts. The no-task zero-config receipt path remains available.
+
+### Fixed
+- Isolation no longer claims success when the container runtime or pinned image cannot run its Node version probe; unavailable runtimes block the check instead of recording `node=unknown` as isolated.
+- Zero-config suite inference tests a toolchain by running its version command, not by checking whether a path exists. Broken launchers, such as a pytest script whose interpreter is missing, are treated as unavailable.
 
 ## 0.2.0-next.2 (2026-10-21)
 
