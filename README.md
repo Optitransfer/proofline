@@ -72,6 +72,16 @@ proofline next -> TASK-1: Saves return a durable receipt on the default path
 Caught five, passed one.
 ```
 
+## A receipt for a contract task
+
+After a task's checks run, create a signed, revision-bound receipt:
+
+```bash
+proofline receipt TASK-1 --role claude-code
+```
+
+The envelope records the base and head, red-on-base and green-on-head attempts, suite and metric results, scope, forbidden findings, and claim reconciliation. It is signed when the selected agentkey role is available. Without that key, Proofline writes an unsigned L0 receipt, reports why on stderr, and preserves the verifier's exit code. The receipt records which checks ran; it does not prove the acceptance criteria were sufficient or that arbitrary software is correct. See [the receipt format and verification guide](docs/receipt.md).
+
 ## Sixty seconds
 
 In the repository the agent works on:

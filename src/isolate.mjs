@@ -33,10 +33,18 @@ function hasBin(bin) {
 }
 
 export function runtimeName() {
-  if (hasBin('docker')) return 'docker';
-  if (hasBin('podman')) return 'podman';
+  if (hasBin('docker') && runtimeReady('docker')) return 'docker';
+  if (hasBin('podman') && runtimeReady('podman')) return 'podman';
   if (hasBin('bwrap')) return 'bwrap';
   return null;
+}
+
+function runtimeReady(runtime) {
+  const args = runtime === 'docker'
+    ? ['info', '--format', '{{.ServerVersion}}']
+    : ['info', '--format', '{{.Host.Version}}'];
+  const r = spawnSync(runtime, args, { encoding: 'utf8', timeout: 10000 });
+  return r.status === 0 && Boolean((r.stdout || '').trim());
 }
 
 function result(cmd, cwd, started, child) {
@@ -118,6 +126,10 @@ export function resolveIsolation(contract, opts = {}) {
   // The version probe does not need the work tree. Mounting it fails where the desktop runtime cannot see that path.
   const ver = sandbox('node --version', { timeoutS: 60 });
   const nodeVer = (ver.stdout || '').trim().split('\n')[0] || 'unknown';
+  if (ver.exit !== 0 || nodeVer === 'unknown') {
+    const detail = (ver.stderr || ver.stdout || 'no version output').trim().split('\n')[0].slice(0, 240);
+    return { isolated: false, env_digest: null, block: `isolated runtime probe failed: ${detail}`, sandbox: null };
+  }
   const env_digest = `${image} runtime=${runtime} node=${nodeVer}`;
   return { isolated: true, env_digest, block: null, sandbox };
 }
