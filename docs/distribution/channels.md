@@ -4,8 +4,8 @@ This ledger records actual distribution status, not publication intent or adopti
 
 | Channel | Status | Evidence | Date |
 |---|---|---|---|
-| [GitHub release v0.2.0](https://github.com/Optitransfer/proofline/releases/tag/v0.2.0) | **Release created; Marketplace listing not yet published.** | Tag `v0.2.0` targets commit `073d7f6eed6bdebe5659795d005e5ff1f357ba23`. No Marketplace listing URL or owner publication attestation is recorded. | 2026-12-01 |
-| [npm](https://www.npmjs.com/package/@optitransfer/proofline) | **Version 0.2.0 prepared; publication pending owner authentication.** | The package and lockfile are at `0.2.0` and the packed-install test passes. `npm whoami` returned E401 in this session, so no stable npm publication is claimed. | 2026-12-01 |
+| [GitHub Marketplace: Proofline Acceptance Gate](https://github.com/marketplace/actions/proofline-acceptance-gate) | **Published.** | Release `v0.2.0` (commit `073d7f6eed6bdebe5659795d005e5ff1f357ba23`) published to the Marketplace under Code review and Continuous integration. Owner-signed attestation: `docs/distribution/owner-attestation.dsse.json`. | 2026-12-01 |
+| [npm](https://www.npmjs.com/package/@optitransfer/proofline) | **Published: `0.2.0`, dist-tag `latest`.** | Published by the owner from a clean checkout of tag `v0.2.0`; registry shasum `35e120f8040b8e277cd1b4839082186cc838fd36` matches the packed tag. Published 2026-12-01T11:34:14Z. | 2026-12-01 |
 | [Official MCP Registry](https://github.com/modelcontextprotocol/registry) | **Metadata prepared; not submitted or listed.** | `server.json` and `package.json#mcpName` identify `io.github.optitransfer/proofline` at `0.2.0`. npm publication and registry authentication must precede submission. | 2026-12-01 |
 | [awesome-actions](https://github.com/sdras/awesome-actions) | **Submitted; awaiting review.** | [PR #1071](https://github.com/sdras/awesome-actions/pull/1071) adds Proofline Acceptance Gate. Submission is not acceptance or listing. | 2026-12-01 |
 | [Emerging AI Agents](https://github.com/NipunaRanasinghe/awesome-ai-agents/blob/main/EMERGING.md) | **Submitted; awaiting review.** | [PR #298](https://github.com/NipunaRanasinghe/awesome-ai-agents/pull/298) adds Proofline under Evaluation. Submission is not acceptance or listing. | 2026-12-01 |
@@ -16,11 +16,11 @@ This ledger records actual distribution status, not publication intent or adopti
 
 ## GitHub Marketplace owner checklist
 
-Marketplace publication requires owner action and evidence. These items are deliberately unchecked:
+Completed by the owner on 2026-12-01 and attested in `docs/distribution/owner-attestation.dsse.json` (DSSE, verified against `guard/owner.pub`):
 
-- [ ] The owner reviews and accepts the GitHub Marketplace Developer Agreement.
-- [ ] The owner enables or confirms the required two-factor authentication.
-- [ ] A stable Action release is reviewed, tagged, and its immutable commit SHA is recorded for consumers.
-- [ ] The owner publishes the Marketplace listing and records its actual URL and publication date above.
+- [x] The GitHub Marketplace Developer Agreement v2.4 was accepted for Optitransfer, on the owner's instruction in the owner's own signed-in session.
+- [x] The publication was confirmed with the owner's two-factor authentication (GitHub passkey; npm phone approval).
+- [x] The stable Action release `v0.2.0` is tagged at the immutable commit `073d7f6eed6bdebe5659795d005e5ff1f357ba23`.
+- [x] The Marketplace listing is published and its URL and date are recorded above.
 
-An agent cannot accept the agreement, complete the owner's account requirements, or turn this checklist into evidence of publication.
+The attestation is the owner's signature; an agent key cannot produce it.

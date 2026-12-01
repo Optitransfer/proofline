@@ -1,0 +1,10 @@
+{
+  "payloadType": "application/vnd.proofline.owner-attestation+json",
+  "payload": "eyJ0YXNrIjoiUEwtRElTVC0wMSIsIm1hcmtldHBsYWNlQWdyZWVtZW50Ijp0cnVlLCJ0YWdnZWRSZWxlYXNlIjoidjAuMi4wIiwicmVsZWFzZUNvbW1pdCI6IjA3M2Q3ZjZlZWQ2YmRlYmU1NjU5Nzk1ZDAwNWU1ZmYxZjM1N2JhMjMiLCJ0d29GYWN0b3JBdXRoIjp0cnVlLCJwdWJsaWNhdGlvbiI6InB1Ymxpc2hlZCIsInJlbGVhc2VVcmwiOiJodHRwczovL2dpdGh1Yi5jb20vbWFya2V0cGxhY2UvYWN0aW9ucy9wcm9vZmxpbmUtYWNjZXB0YW5jZS1nYXRlIiwiZ2l0aHViUmVsZWFzZSI6Imh0dHBzOi8vZ2l0aHViLmNvbS9PcHRpdHJhbnNmZXIvcHJvb2ZsaW5lL3JlbGVhc2VzL3RhZy92MC4yLjAiLCJucG1QYWNrYWdlIjoiQG9wdGl0cmFuc2Zlci9wcm9vZmxpbmUiLCJucG1WZXJzaW9uIjoiMC4yLjAiLCJucG1TaGFzdW0iOiIzNWUxMjBmODA0MGI4ZTI3N2NkMWI0ODM5MDgyMTg2Y2M4MzhmZDM2IiwiYXR0ZXN0ZWRBdCI6IjIwMjYtMTItMDFUMTI6MDc6NTEuNDc4WiJ9",
+  "signatures": [
+    {
+      "keyid": "kb71a7ce9e7b76859",
+      "sig": "9Hepvs+M9QsT1iY2FUvfeuNyNAnh1cQLn8dAUHMQFEyjm1coboGAvF5Rk29kzNlDtkZjV8qj16YlTeeRp+F0Dg=="
+    }
+  ]
+}

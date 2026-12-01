@@ -27,7 +27,7 @@ Current package version: **`0.2.0`**. Proofline requires **Node.js 22 or newer**
 - Opt-in `--isolated` execution for `verify`, `gate`, and `receipt` when the contract supplies a supported pinned image and a container runtime is available.
 - A root GitHub Action for a one-step consumer pull-request check, plus a repository self-gate workflow that re-runs the configured CI gate and uploads `.proofline/reports/`.
 
-There is no hosted service in the current implementation. A hosted GitHub App is future direction, not a current capability; see [Product direction](#product-direction). The root Action has a `v0.2.0` GitHub release but is not yet published on GitHub Marketplace.
+There is no hosted service in the current implementation. A hosted GitHub App is future direction, not a current capability; see [Product direction](#product-direction). The root Action `v0.2.0` is published on [GitHub Marketplace](https://github.com/marketplace/actions/proofline-acceptance-gate) as Proofline Acceptance Gate, and the CLI is on [npm](https://www.npmjs.com/package/@optitransfer/proofline) as `@optitransfer/proofline@0.2.0`.
 
 ## Golden path
 
@@ -171,7 +171,7 @@ node bin/proofline.mjs gate --ci [--base <previous-main-tip-for-pushes>]
 
 ## Product direction
 
-The Apache-2.0 local CLI and root Action are intended to remain free. The Action is **not published on GitHub Marketplace**. The [distribution ledger](docs/distribution/channels.md) records actual channel status and the remaining owner-only release and publication steps.
+The Apache-2.0 local CLI and root Action are intended to remain free. The Action is published on [GitHub Marketplace](https://github.com/marketplace/actions/proofline-acceptance-gate). The [distribution ledger](docs/distribution/channels.md) records actual channel status and the remaining owner-only release and publication steps.
 
 **PLANNED, not available:** a hosted GitHub App with managed runners, key management, retention/export controls, and GitHub billing. These are product-direction items only. The hosted app is not implemented or production-ready, and no customer or adoption claims are made.
 
