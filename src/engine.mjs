@@ -183,6 +183,12 @@ export function verifyTask(root, taskId, opts = {}) {
   const hashChanged = contractChange === 'changed';
   const approveChange = () => {
     if (!hashChanged) return false;
+    const signature = verifyContractSignature(root);
+    if (signature.armed && signature.ok) {
+      marker = 'guard/owner.pub';
+      contractChange = 'approved';
+      return true;
+    }
     let raw = null;
     try { raw = fs.readFileSync(path.join(root, 'proofline.json')); } catch { raw = null; }
     const mark = approvalMarker(root, raw);

@@ -121,6 +121,10 @@ test('a valid owner signature approves a contract change without a local approva
     const signed = run(root, ['contract', 'sign'], box.env);
     assert.equal(signed.status, 0, signed.stderr);
     assert.equal(P.E.unapprovedContractChange(root), null);
+    const gate = P.E.verifyTask(root, 'T-01', { base: 'HEAD' });
+    assert.equal(gate.decision, 'PASS', gate.blocked.join('; '));
+    assert.equal(gate.contract_change, 'approved');
+    assert.equal(gate.marker, 'guard/owner.pub');
 
     c.tasks[0].title = 'altered without the owner';
     P.C.save(root, c);
