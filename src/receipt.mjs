@@ -157,7 +157,7 @@ function makePredicate({ root, contract, task, verification, head, base, reposit
   const hasClaims = claims.length > 0;
   const predicate = {
     level: 'L1',
-    producer: `${contract.package?.name || '@optitransfer/proofline'}@${contract.package?.version || '0.2.0-next.2'}`,
+    producer: `${contract.package?.name || '@optitransfer/proofline'}@${contract.package?.version || '0.2.0'}`,
     decision: verification.decision,
     exitCode: commandCode(verification.decision),
     base: { gitCommit: base.commit, gitTree: base.tree, ref: verification.base_ref || base.commit },

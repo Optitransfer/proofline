@@ -52,4 +52,4 @@ General normalized event fixtures, adapter conformance, redaction metadata, rich
 
 ## Release evidence
 
-For any prerelease, record the exact revision and package version, passing required checks, and known limitations. The current version `0.2.0-next.2` is not a stable-release or production-readiness claim. No Marketplace publication, reusable Action release, hosted service, customer adoption, or L2 CI attestation should be inferred from CI success.
+For any prerelease, record the exact revision and package version, passing required checks, and known limitations. Version `0.2.0` is the current release candidate; its publication status is recorded in `distribution/channels.md`. No Marketplace publication, reusable Action release, hosted service, customer adoption, or L2 CI attestation should be inferred from CI success.

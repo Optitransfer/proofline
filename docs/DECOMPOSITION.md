@@ -151,7 +151,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --global @optitransfer/proofline@next
+      - run: npm install --global @optitransfer/proofline
       - name: Every proposal is the output of its scope file
         run: |
           set -e

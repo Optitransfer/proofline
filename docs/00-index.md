@@ -1,6 +1,6 @@
 # Documentation index
 
-Proofline's current package version is `0.2.0-next.2`. This index separates implementation references from design and future material. A requirement, ADR, or roadmap entry is not a claim that code exists.
+Proofline's current package version is `0.2.0`. This index separates implementation references from design and future material. A requirement, ADR, or roadmap entry is not a claim that code exists.
 
 ## Current implementation
 

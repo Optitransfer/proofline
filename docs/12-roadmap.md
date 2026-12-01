@@ -1,6 +1,6 @@
 # 12 — Roadmap
 
-This is direction, not a release schedule or evidence of adoption. Current package version: `0.2.0-next.2`.
+This is direction, not a release schedule or evidence of adoption. Current package version: `0.2.0`.
 
 ## Implemented baseline
 

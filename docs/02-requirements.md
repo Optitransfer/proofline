@@ -46,6 +46,6 @@ Status annotations below mean **Current** (implemented in the described form), *
 
 ## Acceptance interpretation
 
-Do not use the old unchecked MVP list as a release claim. Current evidence is the code, regression tests, and task gate reports for an identified revision. In particular, rich human exceptions, generic adapter observation, and enforced retry/loop control remain incomplete. The prerelease package version is `0.2.0-next.2`, not a stable-release declaration.
+Do not use the old unchecked MVP list as a release claim. Current evidence is the code, regression tests, and task gate reports for an identified revision. In particular, rich human exceptions, generic adapter observation, and enforced retry/loop control remain incomplete. The current package version is `0.2.0`; publication evidence belongs in `distribution/channels.md`, not in this requirements document.
 
 Requirement changes need a recorded rationale, impact assessment, updated evidence, and an ADR when architecture or trust boundaries change.

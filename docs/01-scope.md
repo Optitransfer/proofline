@@ -6,7 +6,7 @@ AI agents can report plausible completion while omitting requirements, changing 
 
 ## Current product
 
-**Proofline is a local-first independent verification and delivery gate for coding-agent work.** The current `0.2.0-next.2` prerelease provides a Node.js 22 CLI and MCP stdio server that:
+**Proofline is a local-first independent verification and delivery gate for coding-agent work.** The current `0.2.0` prerelease provides a Node.js 22 CLI and MCP stdio server that:
 
 1. Loads a `proofline/1` JSON contract with tasks, scope, acceptance criteria, phases, dependencies, and optional owners.
 2. Guides owner setup, proposal approval, and owner signing, then hands out an unblocked task with a pinned base.
