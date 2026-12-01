@@ -27,7 +27,7 @@ jobs:
           fetch-depth: 0
       - name: Proofline
         id: proofline
-        uses: Optitransfer/proofline@74f80ce849e2bdc63c6cfee91ee73f65891142a7
+        uses: Optitransfer/proofline@073d7f6eed6bdebe5659795d005e5ff1f357ba23
         with:
           task: TASK-1
           base: ${{ github.event.pull_request.base.sha || github.event.before }}
