@@ -25,9 +25,9 @@ Current package version: **`0.2.0-next.2`**. This is a prerelease, not a stable 
 - Contract-bound DSSE receipts at L0 (unsigned) or L1 (agent-signed), offline receipt verification, and a separate zero-config receipt inference path.
 - An MCP stdio server with nine tools and a Claude Code Stop-hook integration for zero-config receipts.
 - Opt-in `--isolated` execution for `verify`, `gate`, and `receipt` when the contract supplies a supported pinned image and a container runtime is available.
-- A repository GitHub Actions workflow that re-runs the configured CI gate and uploads `.proofline/reports/`.
+- A root GitHub Action for a one-step consumer pull-request check, plus a repository self-gate workflow that re-runs the configured CI gate and uploads `.proofline/reports/`.
 
-There is no hosted service in the current implementation. A reusable GitHub Action and a hosted GitHub App are future direction, not current capabilities; see [Product direction](#product-direction).
+There is no hosted service in the current implementation. A hosted GitHub App is future direction, not a current capability; see [Product direction](#product-direction). The root Action is not published on GitHub Marketplace.
 
 ## Golden path
 
@@ -129,26 +129,56 @@ Start the stdio server with `proofline mcp`; [examples/mcp-config.json](examples
 
 Agent-entered evidence is recorded but never substitutes for independent verification. See [AGENTS.md](AGENTS.md) for the task loop and exact report-line rules. `proofline setup --agent claude-code` or `proofline connect claude-code` adds the Claude Code Stop hook after existing Stop hooks. The Stop hook uses the zero-config receipt path for new session commits. There is no general normalized agent-event adapter in the current implementation.
 
+## GitHub Action
+
+Add the root Action as one consumer workflow step. This example uses a reviewed full commit SHA; update it deliberately to another reviewed 40-character release commit rather than a moving branch, version tag, or package dist-tag. Replace `TASK-1` with the contract's task ID.
+
+```yaml
+name: proofline
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  proofline:
+    name: proofline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: Optitransfer/proofline@74f80ce849e2bdc63c6cfee91ee73f65891142a7
+        with:
+          task: TASK-1
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
+```
+
+The job reports `PASS`, `FAIL`, or `BLOCKED`, the first actionable failure, and exact base/head revisions. The Action writes a sanitized summary and exposes sanitized report/receipt paths for optional artifact upload. Use `pull_request`, never `pull_request_target`; fork runs need no secrets or write permissions. Require the `proofline` job in the default branch's branch-protection rule or ruleset. The Action sends no telemetry by default and creates no unsolicited PR comments.
+
+The [GitHub integration guide](docs/integrations/github.md) gives the exact permissions, fork behavior, sanitized-artifact handling, required-check setup, and L0/L1/L2 receipt trust distinctions. Running the Action does not create an L2 attestation. No public seeded-failure consumer fixture is available at this revision.
+
 ## CI behavior
 
-`.github/workflows/proofline.yml` runs on pushes to `main` and on pull requests. It uses Node 22, installs the lockfile with `npm ci --ignore-scripts`, and runs:
+`.github/workflows/proofline.yml` is this repository's self-gate, separate from the consumer root Action. It runs on pushes to `main` and on pull requests, uses Node 22, installs the lockfile with `npm ci --ignore-scripts`, and runs:
 
 ```bash
 node bin/proofline.mjs gate --ci [--base <previous-main-tip-for-pushes>]
 ```
 
-`--ci` selects `ci.tasks` and skips `pushed` criteria. The workflow uploads `.proofline/reports/` as the `proofline-report` artifact even when the gate fails. This is the repository's self-gate workflow, not a reusable action for consumers and not an L2 attestation service.
+`--ci` selects `ci.tasks` and skips `pushed` criteria. The workflow uploads `.proofline/reports/` as the `proofline-report` artifact even when the gate fails. These PR-code self-tests are not an independent security boundary, and this workflow is not an L2 attestation service. All third-party actions in the workflow are pinned to full reviewed commit SHAs.
 
 ## Product direction
 
-The Apache-2.0 local CLI is intended to remain free. A reusable GitHub Action is also intended to be free under Apache-2.0; it is **planned**, not currently shipped, and no Marketplace publication is claimed.
+The Apache-2.0 local CLI and root Action are intended to remain free. The Action is **not published on GitHub Marketplace**. The [distribution ledger](docs/distribution/channels.md) records actual channel status and the remaining owner-only release and publication steps.
 
 **PLANNED, not available:** a hosted GitHub App with managed runners, key management, retention/export controls, and GitHub billing. These are product-direction items only. The hosted app is not implemented or production-ready, and no customer or adoption claims are made.
 
 ## Known limitations
 
 - Proofline shares a machine and permissions with the agent. A shell-capable agent can alter `.proofline/` or `proofline.json`; hash-chain and contract checks detect some tampering, but CODEOWNERS and branch protection are needed for a stronger boundary.
-- Local Git hooks can be skipped with `--no-verify`. The repository CI gate is the independent backstop; other repositories need equivalent CI enforcement.
+- Local Git hooks can be skipped with `--no-verify`. Repository CI re-runs the configured gate, but PR-code self-tests are not an independent security boundary; other repositories need equivalent CI enforcement and protected review of workflow, contract, and verifier changes.
 - Forbidden-pattern, grep, and wiring checks are static heuristics. Computed dynamic imports and dependency injection are not followed.
 - Red-green tests that need services or build steps need a verifier `setup` command.
 - Metric checks trust the committed bench script; changing its command is a contract change, but the bench remains code under review.
