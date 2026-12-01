@@ -1,6 +1,6 @@
 # Decomposition: from a scope file to a signed contract
 
-This is the one process for turning a piece of scoped work into Proofline tasks. It is the same for every project. Builders write and decompose scope files. The contract owner (or whoever holds the owner key) folds and signs. Nobody edits `proofline.json` by hand.
+This is the advanced process for turning scoped work into new Proofline tasks. Builders write and decompose scope files. The contract owner (or whoever holds the owner key) folds and signs. For the shorter guided flow, see the README. Amendments to existing tasks follow the owner-controlled exception in the final section below.
 
 ```text
 scope file ──decompose──▶ proposal JSON ──validate + coverage──▶ proposal PR (proofline.json untouched)
@@ -12,7 +12,7 @@ scope file ──decompose──▶ proposal JSON ──validate + coverage─�
 
 ## 1. Write a scope file
 
-A scope file is JSON (the CLI has no runtime dependencies, so there is no YAML parser). It lives in the repository next to the contract it feeds, for example `docs/scopes/<name>.scope.json`, and it is the source of truth for those tasks: to change a task, change the scope file and decompose again.
+A scope file is JSON; the CLI does not parse YAML. The package's runtime dependency on `@optitransfer/agentkey` does not change that format. The file lives in the repository next to the contract it feeds, for example `docs/scopes/<name>.scope.json`, and is the source of truth for those tasks: to change a task, change the scope file and decompose again.
 
 ```json
 {
@@ -151,7 +151,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --global @optitransfer/proofline
+      - run: npm install --global @optitransfer/proofline@next
       - name: Every proposal is the output of its scope file
         run: |
           set -e

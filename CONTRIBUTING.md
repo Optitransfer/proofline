@@ -2,28 +2,54 @@
 
 ## Current phase
 
-The repository holds the CLI, the MCP server, the engine and their tests. Changes to scope, requirements, architecture, security, or acceptance criteria should be explicit and traceable.
+The repository contains a Node.js 22 CLI, an MCP stdio server, deterministic verification logic, Git hooks, receipts, and tests. The package version is `0.2.0-next.2`, a prerelease. The local package is Apache-2.0 and has a runtime dependency on `@optitransfer/agentkey`.
+
+A reusable GitHub Action and a hosted GitHub App are planned directions, not implemented features. Do not describe them as released, production-ready, Marketplace-published, or adopted.
+
+Use [Issues](https://github.com/Optitransfer/proofline/issues) for reproducible bugs and focused proposals, and [Discussions](https://github.com/Optitransfer/proofline/discussions) for questions and broader design discussion.
+
+## Development setup
+
+```bash
+npm ci --ignore-scripts
+npm test
+```
+
+Tests use Node's built-in test runner. Run focused tests with `node --test test/<name>.test.mjs`. Do not weaken tests, raise timeouts, skip cases, or change contract criteria to make a change pass.
+
+The repository's own contract and hooks are authoritative when working on a contract task. Follow `AGENTS.md` and the task brief; do not edit files outside the task scope.
 
 ## Change process
 
-1. State the problem and the requirement(s) affected.
-2. Record assumptions and exclusions.
-3. Update the relevant specification and, if needed, an ADR.
-4. Add or update conformance cases for behaviour changes.
-5. Update the roadmap and changelog when status or commitments change.
-6. Do not label a capability implemented until code and repeatable evidence exist.
+1. State the problem and the requirement or task affected.
+2. Record assumptions, exclusions, and security implications.
+3. Add or update regression tests for behavior changes.
+4. Update current-facing documentation when commands, output, paths, dependencies, or limitations change.
+5. Update an ADR for a trust-boundary or architectural decision, and the changelog for user-visible changes.
+6. Keep design/future material clearly separate from implemented behavior.
+7. Do not label a capability implemented until code and repeatable evidence exist.
 
-## Design review checklist
+The [documentation index](docs/00-index.md) identifies current references versus design and future documents. A roadmap entry is not evidence of implementation.
 
-- Does the change preserve the separation between agent claims and independent evidence?
-- Can it be used without any optional integration (context store, agent SDK, network)?
-- Does it distinguish pass, fail, skipped, not run, and inconclusive?
-- Does it introduce unbounded retries, hidden side effects, or excessive interruption?
-- Are permission boundaries and secret handling explicit?
-- Can the outcome be reproduced from the report and captured revision?
+## Review checklist
+
+- Does the change preserve the separation between agent claims and independently rerun checks?
+- Are gate decisions described as PASS, FAIL, or BLOCKED, with criterion and derived task statuses kept distinct?
+- Are base revision, HEAD, command, environment, and report paths captured accurately?
+- Are timeouts, failed processes, missing tools, and unavailable isolation fail-closed rather than silently passing?
+- Are command execution and secret exposure documented honestly? The current host runner has no general allowlist or automatic output redaction.
+- Are optional integrations really optional, with standalone local behavior preserved?
+- Can a reviewer reproduce the result from the identified revision and contract?
+- Do documentation changes avoid claims of stable releases, hosted services, Marketplace publication, production readiness, or adoption without evidence?
+
+## CI
+
+The workflow in `.github/workflows/proofline.yml` runs on pushes to `main` and pull requests. It uses Node 22, runs `npm ci --ignore-scripts`, executes `node bin/proofline.mjs gate --ci` with the previous branch tip as the base for pushes, and uploads `.proofline/reports/` on both success and failure. It does not run a separate lint, adapter, provenance, or release pipeline.
 
 ## Sign-off
 
 Each commit needs a Developer Certificate of Origin sign-off (https://developercertificate.org/). Put this line in the commit message, with the name and email of the commit:
 
+```text
 Signed-off-by: Name <email>
+```

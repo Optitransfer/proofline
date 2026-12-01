@@ -1,6 +1,7 @@
 // verify → steer → gate, plus project-cycle planning (status, next, brief).
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { git, writeJson, sha256, approvalMarker } from './util.mjs';
 import * as C from './contract.mjs';
 import { verifiers, resolveBase, changedFiles } from './checks.mjs';
@@ -312,6 +313,23 @@ function reportMd(v, c, prompt) {
     '## Known limits', '', ...KNOWN_LIMITS.map((k) => `- ${k}`), ''].join('\n');
 }
 
+function writeFileAtomic(f, contents) {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const temp = path.join(path.dirname(f), `.${path.basename(f)}.${process.pid}.${randomUUID()}.tmp`);
+  let fd;
+  try {
+    fd = fs.openSync(temp, 'wx');
+    fs.writeFileSync(fd, contents, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(temp, f);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    try { fs.unlinkSync(temp); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+}
+
 export function gate(root, taskId, opts = {}) {
   const c = C.load(root);
   if (opts.claims) record(root, 'claim', { task: taskId, text: opts.claims }, { actor: 'agent' });
@@ -320,10 +338,11 @@ export function gate(root, taskId, opts = {}) {
   const dir = path.join(root, '.proofline', 'reports');
   const stamp = v.ts.replace(/[:.]/g, '-');
   const json = { ...v, corrective_prompt: prompt, known_limits: KNOWN_LIMITS };
+  const markdown = reportMd(v, c, prompt);
   writeJson(path.join(dir, `${taskId}-${stamp}.json`), json);
-  fs.writeFileSync(path.join(dir, `${taskId}-${stamp}.md`), reportMd(v, c, prompt));
-  writeJson(path.join(dir, `${taskId}-latest.json`), json);
-  fs.writeFileSync(path.join(dir, `${taskId}-latest.md`), reportMd(v, c, prompt));
+  fs.writeFileSync(path.join(dir, `${taskId}-${stamp}.md`), markdown);
+  writeFileAtomic(path.join(dir, `${taskId}-latest.json`), JSON.stringify(json, null, 2) + '\n');
+  writeFileAtomic(path.join(dir, `${taskId}-latest.md`), markdown);
   const e = record(root, 'gate', { task: taskId, decision: v.decision, head: v.head, tree: v.tree, base: v.base, base_source: v.base_source, contract_hash: v.contract_hash, failing: v.failing, blocked: v.blocked, measured: v.measured, ...(v.reused.length ? { reused: v.reused.map((x) => `${x.id}: ${reusedFrom(x)}`) } : {}) });
   return { ...json, evidence_seq: e.seq, report: path.join(dir, `${taskId}-latest.md`) };
 }

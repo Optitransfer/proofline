@@ -1,64 +1,71 @@
 # Receipt
 
-Proofline has two receipt paths. `proofline receipt <TASK>` runs the task's contract checks and writes a signed, contract-bound DSSE envelope. Calling `proofline receipt` without a task keeps the earlier zero-config inference path used by the Claude Code Stop hook.
+Proofline has two receipt paths. `proofline receipt <TASK>` reruns a task contract and writes a revision-bound DSSE envelope, signed at L1 when possible and otherwise unsigned at L0. Calling `proofline receipt` without a task uses zero-config suite inference and returns its JSON result rather than a signed contract envelope.
 
 ## Contract receipt
 
 ```sh
-proofline receipt TASK-1 [--base <sha>] [--role claude-code] [--out receipt.json]
+proofline receipt TASK-1 [--base <sha>] [--role claude-code] [--out receipt.json] [--vault] [--isolated]
 ```
 
-The command reruns the task through Proofline's verifier with fresh results. `--base` is optional when `proofline next` pinned the task's base; in a fresh clone, pass the original base explicitly. A receipt is bound to the current committed `HEAD` and its Git tree. Contract-mode receipts require a clean worktree so the subject names the exact revision that was checked.
+The command reruns the task with fresh results. `--base` is optional when `proofline next` pinned the base or another supported base source is available; in a fresh clone, pass the original base explicitly. The receipt subject binds the current committed `HEAD` and Git tree. Verification refuses to produce a receipt if the repository HEAD, tree, or worktree changes during the run.
 
-The output file defaults to `.proofline/receipts/<head-sha7>.json`. `.proofline/` is ignored by default. Use `--out` to choose a different destination.
+The default output is `.proofline/receipts/<head-sha7>.json`. `.proofline/` is ignored by default. CLI `--out` selects another destination. MCP receipt calls always use the default path and reject an `out` argument.
 
-### Trust levels
+### Trust levels and unsigned behavior
 
-- **L0 — unsigned:** no role was configured, the role key could not be loaded, the base is unavailable, or the worktree is dirty. The envelope is not authenticated. The reason is written to stderr, and the command preserves the verifier's exit code.
-- **L1 — agent-signed:** the task evidence is in a DSSE envelope signed by the configured `agentkey` role. Set `--role <role>` or `PROOFLINE_AGENT_ROLE`; keep the private key in the agentkey home, never in the repository or receipt.
-- **L2 — CI-verified:** reserved for a future CI attestation flow. Contract-mode receipts from this command do not claim L2.
+- **L0 — unsigned:** used when no role is configured, the role key cannot be loaded, the base is unresolved, or the worktree is dirty. The envelope has an empty `signatures` array and is not authenticated. Proofline writes the reason to stderr and in the predicate, still writes the envelope, and preserves the verifier's PASS/FAIL/BLOCKED exit code (`0`/`1`/`2`). A PASS inside an L0 receipt is not proof of authenticity.
+- **L1 — agent-signed:** requires a resolved base, clean worktree, and a usable agentkey role selected with `--role <role>` or `PROOFLINE_AGENT_ROLE`. The predicate's agent key ID must match a verified envelope signature during offline verification. Keep private keys in the agentkey home, never in the repository or receipt.
+- **L2 — CI-verified:** reserved for a future independent CI attestation flow. The current contract-receipt command does not produce L2, and ordinary DSSE verification rejects a self-declared L2 receipt. The repository's self-gate workflow is not an L2 service.
 
-The statement predicate type is `https://proofline.dev/receipt/v1` and is validated against `schema/receipt-v1.json`. It includes the producer and task contract hash; base and head commit/tree identifiers; changed tests and red-on-base/green-on-head attempts; suite and metric results; scope and forbidden-check results; claim reconciliation; agent role and key id; repository visibility; timestamps; heuristic limitations; and optional memory evidence.
+The statement predicate type is `https://proofline.dev/receipt/v1`, validated against `schema/receipt-v1.json`. It records the producer and task contract hash; base and head commit/tree identifiers; changed tests and red-on-base/green-on-head attempts; suite and metric results; scope and forbidden findings; claim reconciliation; agent role/key ID; repository visibility; timestamps; heuristic coverage limits; and isolation metadata.
 
-The in-toto subject digest binds `gitCommit` and `gitTree` to `predicate.head`. Public repository subjects include the sanitized remote URL and commit. Private repository subjects use the commit reference alone; the repository URL is kept in the predicate. Repository visibility defaults to private. Set `PROOFLINE_REPOSITORY_VISIBILITY=public` only for a repository that is public.
+The in-toto subject digest binds `gitCommit` and `gitTree` to `predicate.head`. Public subjects include a sanitized remote URL and commit. Private subjects use the commit alone. Visibility defaults to private; set `PROOFLINE_REPOSITORY_VISIBILITY=public` only for a public repository.
+
+### Isolation
+
+`--isolated` forwards to task verification for `command`, `test_red_green`, and `metric` checks. It requires the supported pinned `env.image` and an available Docker, Podman, or bubblewrap runtime. Missing isolation prerequisites block those checks. Other verifiers and receipt assembly still run on the host. The receipt records `isolation.ran`, `isolation.isolated`, and `env_digest` when available.
 
 ### What a receipt does not claim
 
-A valid signature proves that the named role signed the recorded bytes. It does not prove the role's key was uncompromised, that acceptance criteria were complete, that a test was sufficient, or that arbitrary software is correct or safe. A receipt records what Proofline ran, the revision and base it used, and the results it observed. `grep`, `wiring`, and the forbidden-pattern scan remain heuristics; they are one layer, not a boundary.
+A valid L1 signature proves that the named key signed the recorded bytes. It does not prove that the key was uncompromised, the acceptance criteria were complete, a test was sufficient, or arbitrary software is correct or safe. `grep`, `wiring`, and forbidden-pattern checks remain heuristics. L0 provides no signature authenticity, and L2 is not implemented.
 
 ## Offline verification
 
-`verify-receipt` checks the DSSE signature offline against PEM files in `--keys` or `$AGENTKEY_HOME/keys`, named `<keyid>.pem`.
+`verify-receipt` checks DSSE signatures offline against PEM files in `--keys` or `$AGENTKEY_HOME/keys`, named `<keyid>.pem`:
 
 ```sh
 proofline verify-receipt .proofline/receipts/<head-sha7>.json --keys trusted-keys
 proofline verify-receipt receipt.json --keys trusted-keys --recompute --base <base-sha>
 ```
 
-Exit 0 means the envelope verifies; exit 1 means the signature/schema/subject differs; exit 2 means the key is unknown or the receipt is unsigned/unverifiable; exit 3 means usage or a missing required argument. `--sigstore` is the only path that loads the optional Sigstore verifier.
+- Exit `0`: signature, schema, and subject checks verify.
+- Exit `1`: bad signature, schema/subject mismatch, self-declared L2, signer-key mismatch, or recomputation difference.
+- Exit `2`: unknown key, unsigned/unverifiable L0 receipt, or another unresolved verification prerequisite.
+- Exit `3`: usage error, including `--recompute` without `--base`.
 
-If the current commit differs but its tree matches the receipt subject, base-relative fields such as red-on-base and scope are reported unverified unless `--recompute` reruns them against the receipt's exact base. A different subject tree does not verify as the same receipt.
+If the current commit differs but its tree matches, base-relative red-on-base and scope fields remain unverified unless `--recompute` reruns them against the receipt's exact base. A different tree does not verify as the same receipt. `--sigstore` lazily attempts the optional Sigstore path; it is not required for ordinary offline agentkey verification and does not currently produce a confirmed offline Sigstore verification.
 
-The MCP tools `receipt` and `verify_receipt` return the same JSON as the CLI. Without a `task` argument, the MCP receipt tool uses the zero-config path.
+The MCP tools `receipt` and `verify_receipt` return the same JSON shapes as their CLI counterparts. Without `task`, MCP `receipt` uses zero-config inference.
 
 ## Zero-config receipt
 
-Without `<TASK>`, `receipt` infers suites from the manifest at the base revision. A changed suite command is reported, and the base command is what runs.
+Without `<TASK>`, `receipt --base <sha>` infers suites from the manifest at the base revision. A changed suite command is reported, and the base command is what runs.
 
 | Manifest | Command |
 | --- | --- |
-| package.json `scripts.test` | that script, else `vitest run` or `jest` when that dev dependency is present |
-| Cargo.toml | `cargo test` |
-| pyproject.toml `[tool.pytest]` or pytest.ini | `pytest` |
-| go.mod | `go test ./...` |
-| build.gradle, `*.sln` | no default command, status blocked |
+| `package.json` `scripts.test` | That script, otherwise `vitest run` or `jest` when the corresponding dev dependency is present. |
+| `Cargo.toml` | `cargo test` |
+| `pyproject.toml` `[tool.pytest]` or `pytest.ini` | `pytest` |
+| `go.mod` | `go test ./...` |
+| `build.gradle`, `*.sln` | No default command; status blocked. |
 
-Changed tests are paths under `test/` or `tests/`, or names matching `*_test.*`, `*.test.*`, `*.spec.*` or `test_*.py`. Nothing inferable yields an L0 receipt and exit 2. A missing or unusable toolchain is blocked, not passed.
+Changed tests are paths under `test/` or `tests/`, or names matching `*_test.*`, `*.test.*`, `*.spec.*`, or `test_*.py`. No base, nothing inferable, or no runnable suite yields L0 and exit `2`. A missing or unusable toolchain is blocked, not passed. Otherwise the zero-config JSON reports L1 with exit `0` or `1` based on inferred suite results; this legacy L1 label is not a DSSE agent signature.
 
 ## Optional HiveVault note
 
-When the local daemon answers `GET /v1/state/digest` within 2 seconds, `--vault` attaches a digest and writes a receipt note. No answer leaves the receipt unchanged. `HIVEVAULT_TOKEN` is used only for the request and is never placed in the receipt.
+With `--vault`, Proofline attempts `GET /v1/state/digest` on the configured HiveVault daemon (default `http://127.0.0.1:7788`) with a two-second timeout. A successful L1 receipt carries `memory.vault_digest` and `memory.frontier`; no answer leaves the receipt unchanged. `HIVEVAULT_TOKEN` is used for the request and is not placed in the receipt. The note is written under `work/receipts/` through the daemon when available.
 
-For an L1 receipt the note carries `memory.vault_digest` and `memory.frontier`. A CI/L2 receipt carries only `memory_commitment`, a sha256 commitment over the vault id, digest, and frontier. The Stop hook writes one zero-config receipt for a session that created commits and stays quiet when the same range was already receipted. `proofline connect claude-code` adds the Stop hook after existing hooks in the Claude Code settings file.
+The L2 commitment branch in the vault helper is future-facing; no current contract-receipt path creates an L2/CI receipt.
 
-The contract weakening check remains alongside the owner signature. Once `guard/owner.pub` is pinned, a missing, altered, or wrongly signed contract is refused. Heuristic checks are labeled and never substitute for a domain-specific acceptance oracle.
+`proofline connect claude-code` adds a Stop hook after existing hooks. For new session commits, that hook invokes zero-config receipt inference and stays quiet when the same HEAD was already processed. Contract weakening and owner-signature checks remain separate: once `guard/owner.pub` is pinned, a missing, altered, or wrongly signed contract is refused before contract receipt verification.

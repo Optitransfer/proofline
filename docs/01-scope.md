@@ -2,69 +2,40 @@
 
 ## Problem
 
-AI agents can complete a plausible-looking task while omitting requirements, changing behaviour outside the requested scope, skipping mandatory checks, relying on stale assumptions, or overstating what was validated. The same agent that performs the work is not a sufficient independent authority on whether the work meets its contract.
+AI agents can report plausible completion while omitting requirements, changing unrelated files, skipping checks, weakening tests, or overstating evidence. The implementing agent's report is a claim, not an independent delivery decision.
 
-## Product statement
+## Current product
 
-**Proofline is an independent verification and delivery gate for AI-agent work.** It keeps the task contract separate from implementation, records evidence, tests the implementation against the contract, reconciles discrepancies, and reports what can legitimately be claimed at delivery.
+**Proofline is a local-first independent verification and delivery gate for coding-agent work.** The current `0.2.0-next.2` prerelease provides a Node.js 22 CLI and MCP stdio server that:
 
-## Target user
+1. Loads a `proofline/1` JSON contract with tasks, scope, acceptance criteria, phases, dependencies, and optional owners.
+2. Guides owner setup, proposal approval, and owner signing, then hands out an unblocked task with a pinned base.
+3. Reruns configured checks, examines the base-relative Git diff, and reconciles submitted claims.
+4. Returns PASS, FAIL, or BLOCKED with corrective instructions and JSON/Markdown reports.
+5. Appends hash-chained local evidence and can produce L0/L1 revision-bound receipts.
+6. Integrates with Git hooks, MCP, a Claude Code Stop hook, and the repository's own GitHub Actions self-gate.
 
-A developer, technical lead, researcher, or team using coding agents and needing reliable control over scope, validation, and delivery—not just more generated code.
+The runtime includes `@optitransfer/agentkey` 0.1.1. HiveVault is optional and used only when receipt Vault integration is explicitly requested. No hosted Proofline service is required for local checks, although package installation, remote Git operations, and explicitly requested integrations can use the network.
 
-## Primary jobs to be done
+## Current boundaries
 
-1. Turn a request into a reviewable contract with explicit acceptance criteria.
-2. Observe work without assuming that narrated progress is accurate.
-3. Map each requirement to a change, test, or explicit exception.
-4. Execute or independently evaluate required checks under controlled policy.
-5. Detect missing coverage, scope drift, contradictory evidence, and unsupported claims.
-6. Provide bounded, specific corrective feedback.
-7. Produce an auditable delivery decision and portable report.
+- The repository owner controls contract approval and signing; the implementing agent does not approve its own rule changes.
+- Proofline evaluates the configured oracle. It does not prove that criteria are complete, tests are sufficient, commands are safe, or arbitrary software is correct.
+- Commands in a contract are executable policy and run with the user's permissions unless optional isolation is requested. There is no universal command allowlist or automatic secret redaction.
+- Local evidence is tamper-evident, not immune to a same-user agent. Branch protection, CODEOWNERS, and independent CI are needed for stronger enforcement.
+- L0 receipts are unsigned, L1 receipts are agentkey-signed, and L2 independent CI attestation is future work.
+- The current generic agent boundary is MCP. A normalized vendor-event/observer framework is not implemented.
 
-## Core workflow
+## Explicitly deferred or future
 
-1. **Contract:** establish requirements, constraints, exclusions, risk tier, required evidence, and approval rules.
-2. **Observe:** capture permitted lifecycle events, commands, diffs, and revision identifiers.
-3. **Verify:** run policy-approved checks and independent challenges.
-4. **Reconcile:** compare requested, implemented, tested, and reported outcomes.
-5. **Correct or escalate:** return specific gaps, retry within configured limits, or request human judgement.
-6. **Deliver:** produce status, residual risks, exceptions, and evidence references.
+- General multi-agent orchestration, a dashboard, a broad adapter matrix, and universal policy packs.
+- Automatic approval of deployment, financial actions, or other irreversible changes.
+- Rich waiver/exception workflows and automated corrective-loop detection.
+- A reusable GitHub Action, which is **PLANNED** as a free Apache-2.0 distribution direction and is not currently shipped or Marketplace-published.
+- A hosted GitHub App with managed runners, key management, retention/export controls, and GitHub billing, which is **PLANNED** and does not currently exist.
 
-## MVP — in scope
+The hosted direction is not production-ready and has no claimed customers or adoption. The local CLI is intended to remain free under Apache-2.0.
 
-- Local CLI and local task/session state.
-- Versioned task-contract schema.
-- One deeply supported agent adapter, chosen after a spike.
-- Event ingestion with schema validation.
-- Evidence ledger with immutable record IDs and revision/environment context.
-- Configurable command/check runner with allowlists and timeouts.
-- Requirement-to-evidence traceability.
-- Reconciliation rules and explicit terminal states.
-- Bounded corrective feedback and loop detection.
-- Markdown and JSON delivery reports.
-- Unit, integration, adapter-contract, and end-to-end tests.
-- A standalone mode with no required hosted service or HiveVault dependency.
+## Evaluation question
 
-## Explicitly out of scope for MVP
-
-- A general-purpose multi-agent orchestration platform.
-- A hosted SaaS control plane or central telemetry service.
-- A mandatory HiveVault integration.
-- Automatic approval of production deployment, financial actions, or other irreversible changes.
-- A claim that arbitrary natural-language work can be fully proven correct.
-- A dashboard before the CLI and evidence model are validated.
-- A universal policy pack for every programming language and domain.
-- An agent marketplace or broad adapter matrix before one adapter is reliable.
-
-## Product boundaries
-
-- The implementing agent proposes and changes; Proofline evaluates against the accepted contract.
-- The user/team owns the contract and can explicitly approve changes to it.
-- The verifier may identify a likely defect, but domain-specific correctness still depends on the available oracle and evidence.
-- An evidence record establishes what was recorded and under what conditions; it does not automatically establish that the chosen test was sufficient.
-- HiveVault may provide prior decisions, but prior context cannot satisfy a current-run verification gate by itself.
-
-## Success criteria for the first pilot
-
-The MVP is worth continuing only if a real workflow shows that it catches meaningful omissions or false completion claims while keeping false blocks, latency, and interruptions tolerable. See [metrics](14-metrics.md).
+The useful evaluation is whether real workflows catch omissions and false completion claims without unacceptable false blocks, latency, or review burden. [14 — Metrics](14-metrics.md) defines a proposed framework; it does not report completed pilot results.

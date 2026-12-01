@@ -1,104 +1,53 @@
 # 12 — Roadmap
 
-This is a dependency-ordered roadmap, not a promise of calendar dates. A phase is complete only when its exit criteria are evidenced.
+This is direction, not a release schedule or evidence of adoption. Current package version: `0.2.0-next.2`.
 
-## Phase 0 — Contract and feasibility spike
+## Implemented baseline
 
-**Goal:** remove ambiguity before building a broad framework.
+The repository currently contains:
 
-Deliverables:
-- Agree initial adapter choice based on a small integration spike.
-- Define task-contract, event, evidence, finding, and report schemas.
-- Select implementation language/runtime based on the adapter and existing project conventions.
-- Validate that required lifecycle events and revision identity can be captured.
-- Write 5–10 adversarial scenarios.
+- a Node.js 22 CLI and MCP stdio server;
+- JSON task contracts, phase/dependency/owner-aware task selection, and ten deterministic verifiers;
+- guided setup/task/approval, owner-signed contracts, approval markers, and Git hooks;
+- base-relative scope and red-green checks, forbidden-action heuristics, corrective instructions, and claim reconciliation;
+- hash-chained evidence, JSON/Markdown reports, optional clean-tree result reuse, and optional command isolation;
+- L0/L1 contract receipts, zero-config receipt inference, offline verification, and optional HiveVault digest attachment;
+- a repository self-gate workflow that uploads gate reports.
 
-Exit criteria:
-- A real agent session can be correlated with a workspace revision.
-- The team can state which lifecycle facts are available and which are not.
-- The MVP scope and first adapter are recorded in an ADR.
+These are implemented capabilities, not a claim of stable release or production readiness. The current runtime dependency is `@optitransfer/agentkey` 0.1.1; the package is not zero-dependency.
 
-## Phase 1 — Local contract and evidence core
+## Next direction: hardening and distribution
 
-**Goal:** establish the trustworthy core without agent integration complexity.
+- Continue fail-closed verifier, clean-install, trust-boundary, and guided-path regression coverage.
+- Keep documentation, CLI flags, reports, receipt behavior, and known limitations aligned with the code.
+- Package a reusable pull-request check as a free Apache-2.0 GitHub Action, with explicit base/head results and safe fork behavior.
 
-Deliverables:
-- Contract validation and versioning.
-- Local run state machine.
-- Evidence schema and append-oriented local ledger.
-- Deterministic gate engine.
-- JSON/Markdown report.
-- Synthetic fixtures and negative tests.
+The reusable Action is **PLANNED**. No root Action package, Marketplace publication, or consumer adoption is claimed by this document.
 
-Exit criteria:
-- Missing, stale, skipped, and failed mandatory evidence cannot produce `verified`.
-- A report is reproducible from the same contract, policy, and evidence set.
+## PLANNED: hosted GitHub App
 
-## Phase 2 — First real adapter
+A possible hosted offering would combine:
 
-**Goal:** observe one supported agent end-to-end.
+- a GitHub App integration;
+- managed verification runners;
+- key management;
+- configurable evidence retention and export;
+- GitHub billing.
 
-Deliverables:
-- Adapter event normalization.
-- Workspace/diff observation.
-- Start, observe, verify, report workflow.
-- Safe failure and adapter diagnostics.
+This service does **not** currently exist, is **not production-ready**, and has no claimed customers. Its design must preserve the distinction between local agent signatures and independently established CI/service identity. Current L2 is reserved for future CI attestation, not evidence that this hosted direction has shipped.
 
-Exit criteria:
-- Real task can be observed in `observe` mode without breaking the agent workflow.
-- Event gaps and adapter limitations are documented.
+The local CLI and reusable Action are intended to remain free under Apache-2.0.
 
-## Phase 3 — Verification and corrective guidance
+## Longer-term design candidates
 
-**Goal:** catch useful omissions without creating noisy loops.
+- General normalized agent-event adapters beyond MCP and the Claude Code Stop hook.
+- Rich requirement traceability, explicit exception/waiver records, and automated repeated-finding detection.
+- Additional evidence export/replay tooling and independently attested CI receipts.
+- Secret-redaction controls and stronger execution policy beyond the current explicit contract commands and optional isolation.
+- Optional context integrations that cannot satisfy current-run evidence gates.
 
-Deliverables:
-- Requirement traceability.
-- Independent configured checks.
-- Scope drift detection.
-- Unsupported completion-claim detection.
-- Bounded corrective feedback and loop detection.
+Dashboards, broad multi-agent orchestration, universal domain packs, and a general hosted control plane remain deferred unless concrete evidence justifies them.
 
-Exit criteria:
-- Mandatory adversarial fixtures pass.
-- Pilot measures both true catches and false blocks.
+## Evaluation gate
 
-## Phase 4 — Enforce mode and hardening
-
-**Goal:** allow policy-based delivery gates.
-
-Deliverables:
-- Enforce-mode gate integration.
-- Human approval/exception records.
-- Command policy and security hardening.
-- CI/release report integration.
-
-Exit criteria:
-- Security review and failure-mode tests pass.
-- Enforcement does not silently fail open when required signals are missing.
-
-## Phase 5 — Optional ecosystem integrations
-
-**Goal:** add value without compromising standalone operation.
-
-Candidates:
-- HiveVault connector for prior decisions and accepted exceptions.
-- Additional agent adapters.
-- CI provider integrations.
-- Export/import and evidence replay tooling.
-
-Exit criteria:
-- Core remains standalone; integrations are optional and cannot bypass evidence gates.
-
-## Deferred until justified
-
-- Dashboard.
-- Hosted control plane.
-- Multi-agent orchestration.
-- Broad domain packs outside software engineering.
-- CRDT-backed replicated evidence store.
-- Commercial/team policy management.
-
-## Go/no-go criteria
-
-Continue beyond the pilot only if measured omission detection and false-completion prevention justify added latency and review overhead. The key metric is useful, verified catches per interruption—not the number of events collected.
+Future go/no-go decisions should use measured useful catches, false blocks, latency, and review burden. [14 — Metrics](14-metrics.md) is a proposed evaluation framework, not a report of completed pilots or adoption.

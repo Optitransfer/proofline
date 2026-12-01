@@ -1,53 +1,54 @@
 # 13 — Interdependencies
 
-## Dependency map
+## Current implementation dependency map
 
 ```mermaid
 flowchart TD
-    CONTRACT[Contract schema] --> STATE[Run state machine]
-    EVENTS[Normalized event schema] --> ADAPTER[First agent adapter]
-    ADAPTER --> EVENTS
-    STATE --> LEDGER[Evidence ledger]
-    EVENTS --> LEDGER
-    GIT[Workspace / revision inspector] --> LEDGER
-    RUNNER[Command policy + check runner] --> LEDGER
-    CONTRACT --> TRACE[Requirement traceability]
-    LEDGER --> TRACE
-    TRACE --> VERIFY[Verifier]
-    VERIFY --> RECON[Reconciliation]
-    CONTRACT --> RECON
-    RECON --> GATE[Gate decision]
-    POLICY[Approval / exception policy] --> GATE
-    GATE --> REPORT[Portable reports]
-    REPORT --> PILOT[Pilot metrics]
-    HV[Optional context connector] -. non-authoritative context .-> CONTRACT
+    CONTRACT[proofline/1 contract] --> ENGINE[Engine: next, verify, gate, status]
+    SIG[Owner signature and approval marker] --> ENGINE
+    ENGINE --> GIT[Git base, diff, worktree, remote]
+    ENGINE --> CHECKS[Ten verifier implementations]
+    CHECKS --> RUNNER[Bash command runner]
+    CHECKS --> ISOLATE[Optional Docker, Podman, bubblewrap]
+    ENGINE --> CLAIMS[Claim reconciliation]
+    ENGINE --> LEDGER[.proofline/evidence.jsonl]
+    LEDGER --> CACHE[Optional command/metric PASS reuse]
+    ENGINE --> REPORT[JSON and Markdown reports]
+    ENGINE --> RECEIPT[Contract receipt builder]
+    RECEIPT --> AGENTKEY[@optitransfer/agentkey 0.1.1]
+    RECEIPT --> VERIFY[Offline receipt verification]
+    VAULT[Optional HiveVault daemon] -. explicit --vault .-> RECEIPT
+    MCP[MCP stdio server] --> ENGINE
+    STOP[Claude Code Stop hook] --> RECEIPT
+    CI[GitHub Actions self-gate] --> ENGINE
+    CI --> REPORT
 ```
 
-## Dependency register
+## External requirements
 
-| ID | Dependency | Needed by | Risk if delayed | Mitigation |
-|---|---|---|---|---|
-| DEP-01 | Contract schema and stable requirement IDs | State machine, traceability, reports | Requirements become untestable prose | Define schema and examples first |
-| DEP-02 | Adapter lifecycle capability | Observer, end-to-end workflow | Cannot reliably correlate task to events | Spike adapter early; document unsupported signals |
-| DEP-03 | Workspace/revision identity | Evidence freshness, diff review | Stale evidence may appear current | Make revision identity mandatory where available |
-| DEP-04 | Safe command runner | Independent checks | Arbitrary execution risk | Allowlist, structured argv, timeouts, isolated environment |
-| DEP-05 | Evidence record model | All verification and reporting | Lost provenance and non-reproducible decisions | Version schema before multiple consumers |
-| DEP-06 | Deterministic gate rules | Enforce mode | False pass or inconsistent status | Implement and test gate logic before hooks can block |
-| DEP-07 | Conformance fixtures | Verifier confidence | Regressions in safety semantics | Build adversarial fixtures alongside core |
-| DEP-08 | Pilot instrumentation | Product go/no-go | No evidence product helps users | Capture catches, false blocks, latency, interruptions |
-| DEP-09 | An optional context connector, for example a project-memory store such as HiveVault | Cross-run context only | Integration may couple core to memory | Keep adapter boundary optional and read-only initially |
+| Dependency | Current role |
+|---|---|
+| Node.js 22+ | CLI, MCP, verification, evidence, and receipt runtime. |
+| `@optitransfer/agentkey` 0.1.1 | Runtime signing dependency and `agentkey` executable used by guided setup/owner signing. |
+| Git | Base/head resolution, diffs, worktrees, hooks, and remote push checks. |
+| Bash | Host execution of configured verifier commands. |
+| npm development dependencies | `agentkey` and `hivevault` support repository development/tests; the runtime dependency is declared separately in `package.json`. |
+| Docker, Podman, or bubblewrap | Optional, only for `--isolated`; absence blocks requested sandboxed checks. |
+| HiveVault daemon | Optional, only for explicit `--vault` receipt digest/note operations; absence leaves the receipt unchanged. |
+| GitHub Actions | Repository self-gate on `main` pushes and pull requests; not required for local CLI use. |
 
-## Critical path
+There is no required model provider, hosted Proofline API, embedded database, or general agent SDK. There is also no zero-runtime-dependency guarantee.
 
-`contract schema -> evidence schema -> deterministic gate engine -> synthetic conformance suite -> first adapter -> pilot -> enforce mode`
+## Current critical path
 
-The first adapter spike can run in parallel with schema work, but it must not force vendor-specific concepts into the core model.
+`approved and signed contract -> usable base -> independent checks -> evidence/report -> pushed revision and claim reconciliation`
 
-## Integration rule for context connectors
+Optional components must not silently turn missing evidence into PASS. Owner signature, base resolution, evidence integrity, and requested isolation are fail-closed prerequisites where applicable.
 
-A context connector may store or retrieve prior decisions, project constraints, known failure patterns, and accepted exceptions. Proofline must:
-- mark imported context as historical context;
-- show source and timestamp;
-- ask for confirmation when a historical decision conflicts with the current contract;
-- never treat a memory entry as current-run test evidence;
-- work with the connector absent.
+## Future design dependencies
+
+The original dependency register included normalized event schemas, a general run state machine, a vendor adapter, rich requirement traceability, structured command policy, and pilot instrumentation. Those are design candidates, not current modules. Current evidence reports can support evaluation, but human labels and aggregate pilot metrics require separate tooling.
+
+A reusable Apache-2.0 GitHub Action is **PLANNED**. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is also **PLANNED** and would introduce new service dependencies; none of those hosted dependencies exists in the current implementation. No production service, Marketplace release, or customer adoption is claimed.
+
+Any future context connector must remain optional and non-authoritative: historical context cannot satisfy current-run checks, and local core verification must continue without the connector.

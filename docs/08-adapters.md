@@ -1,61 +1,41 @@
-# 08 — Agent adapters
+# 08 — Agent integrations
 
-## Purpose
+## Current boundary
 
-Adapters translate tool-specific lifecycle signals into a stable event model. They do not make final verification decisions and must not have authority to weaken the contract.
+Proofline does not currently implement a normalized vendor-adapter/event framework. Current integrations are the agent-independent MCP stdio server, Git hooks, and a Claude Code Stop hook.
 
-## Adapter boundary
+### MCP
 
-```mermaid
-flowchart LR
-    AGENT[Agent / IDE / CLI] <--> AD[Vendor adapter]
-    AD --> EV[Normalized event schema]
-    EV --> CORE[Proofline core]
-    CORE --> FB[Policy-approved feedback/action]
-    FB --> AD
-    AD --> AGENT
-```
+Start the server with `proofline mcp` or `npm run mcp`. It uses newline-delimited JSON-RPC 2.0 over stdio. [examples/mcp-config.json](../examples/mcp-config.json) shows the configuration shape.
 
-## Initial adapter selection
+| Tool | Current purpose |
+|---|---|
+| `contract_create` | Add a task contract and return validation problems. |
+| `task_next` | Select and activate the next unblocked task; supports `owner`. |
+| `evidence_record` | Append agent-side evidence, which never passes a gate by itself. |
+| `verify` | Run independent checks and return the decision and corrective prompt; supports `claims`, `base`, and `fresh`. |
+| `gate` | Run the gate, persist reports/evidence, and return the decision; supports `claims`, `base`, and `fresh`. |
+| `report` | Return the latest task report. |
+| `status` | Return task/phase status and evidence-chain integrity; supports `owner`. |
+| `receipt` | Build a contract receipt with `task`, or zero-config inference without it; supports `base`, `role`, and `vault`. |
+| `verify_receipt` | Verify a receipt offline; supports `recompute` and `base`. |
 
-The first adapter should be chosen by a short technical spike using:
-- quality of lifecycle signals (start, tool use, stop/completion);
-- ability to capture the changed revision and command results;
-- stability and documented extension points;
-- safe failure behaviour when the agent or hook crashes;
-- ease of local installation and reproducible integration tests.
+MCP receipt output always uses the default path; an `out` argument is rejected. MCP does not expose `--isolated`, `--all`, `--ci`, or arbitrary CLI flags. Owner-signature checks still apply before contract task execution and receipt creation.
 
-Claude Code and Codex are candidate first adapters because they are widely used and expose lifecycle hooks. The choice must be recorded after testing rather than assumed in advance. Do not implement many thin adapters before one end-to-end path is trustworthy.
+### Claude Code Stop hook
 
-## Normalized event categories
+`proofline setup --agent claude-code` or `proofline connect claude-code` appends a Stop hook to `~/.claude/settings.json` without removing existing Stop hooks. `proofline hook stop` reads the hook payload and runs zero-config receipt inference for new session commits, staying quiet when there is nothing new.
 
-- `run_started`
-- `agent_message` (claim, not proof)
-- `tool_invocation_requested`
-- `tool_invocation_completed`
-- `workspace_changed`
-- `check_requested`
-- `check_completed`
-- `agent_paused`
-- `agent_completed`
-- `approval_requested`
-- `approval_granted`
-- `approval_denied`
-- `adapter_error`
+This hook does not observe every tool call or turn agent messages into trusted evidence. It uses commit/session timing and Git history to select a base and has the limitations of zero-config inference described in [receipt.md](receipt.md).
 
-Each event includes schema version, event ID, run ID, source adapter/version, timestamp, and any relevant revision or correlation ID.
+### Git hooks
 
-## Adapter requirements
+`init`/`setup` installs pre-commit and pre-push checks and preserves an existing hook as `<hook>.proofline-prev`. Git hooks enforce repository workflow; they are not a vendor lifecycle event adapter. Client-side hook skipping remains possible, so independent CI is required for a stronger boundary.
 
-- Validate and normalize all incoming data.
-- Treat tool arguments and agent text as untrusted.
-- Do not leak secrets in logs or feedback.
-- Preserve ordering/correlation where the host supports it; otherwise report the limitation.
-- Fail closed for enforcement-critical events when the adapter cannot establish a required fact.
-- Never mark a gate verified merely because the host emitted a completion event.
-- Support `observe` mode without taking control of the agent.
-- Document host-specific gaps and version compatibility.
+## Future adapter design, not implemented
 
-## Hook versus core
+The earlier proposal for `run_started`, `agent_message`, `tool_invocation_*`, `workspace_changed`, `check_*`, `approval_*`, and `adapter_error` events, plus adapter conformance suites and observe-mode vendor adapters, remains future design. No Codex adapter or generalized observer is currently shipped.
 
-Hooks are an integration mechanism, not the product differentiator. The durable value is the contract, evidence model, independent checks, reconciliation logic, and enforceable delivery semantics behind those hooks.
+Any future adapter must treat tool arguments and agent text as untrusted, preserve correlation where possible, document missing signals, and never convert a host completion event directly into PASS. The CLI, MCP, and future integrations must share the same contract-signature and verification boundaries.
+
+The planned reusable Apache-2.0 GitHub Action and planned hosted GitHub App are distribution directions, not current adapters. The hosted concept includes managed runners, key management, retention/export, and GitHub billing, but is not implemented, production-ready, Marketplace-published, or adopted.

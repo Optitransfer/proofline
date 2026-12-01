@@ -1,50 +1,46 @@
 # 11 — Development and release pipeline
 
-## Development loop
+## Current development loop
 
-```mermaid
-flowchart TD
-    I[Issue / requirement] --> C[Contract and acceptance criteria]
-    C --> D[Design / ADR if needed]
-    D --> IMP[Small implementation slice]
-    IMP --> U[Unit + schema tests]
-    U --> INT[Integration + adapter contract tests]
-    INT --> ADV[Adversarial conformance fixtures]
-    ADV --> REV[Independent diff / requirement review]
-    REV --> REC[Reconcile claims, changes, evidence]
-    REC -->|gap| IMP
-    REC -->|clean| CI[CI release gates]
-    CI --> REL[Versioned release + report]
+1. Select a contract task and read its brief.
+2. Add a regression test that fails on the base and passes with the change.
+3. Implement within the task scope.
+4. Run focused tests and `npm test`.
+5. Run `proofline verify <TASK>` until PASS, then follow the repository's commit, push, and `gate --claims` loop with hooks enabled.
+6. Update documentation and changelog entries to match observed behavior.
+
+Local development requires Node.js 22+. The lockfile-based setup and test commands are:
+
+```bash
+npm ci --ignore-scripts
+npm test
 ```
 
-## Branch and review policy
+`npm test` runs `node --test test/*.test.mjs`. There is no separate formatter, static-type, adapter-contract, security-scan, provenance, or build stage in the current workflow.
 
-- `main` should represent a coherent, CI-checked baseline.
-- Use short-lived feature branches and pull requests.
-- Each PR names requirement IDs and updates tests/docs/changelog as appropriate.
-- Do not merge a change that weakens a mandatory gate without an ADR and explicit rationale.
-- Require at least one review for changes to command execution, evidence integrity, gate logic, permissions, or schema migrations.
-- Protect `main` with required CI and review rules once repository settings are available.
+## Actual GitHub Actions behavior
 
-## CI stages
+`.github/workflows/proofline.yml` is the only workflow. It runs on pushes to `main` and on all pull requests, with `contents: read` permission.
 
-1. Checkout with minimal permissions.
-2. Static formatting and lint.
-3. Type/schema checks.
-4. Unit tests.
-5. Integration tests using synthetic/local fixtures.
-6. Adapter contract tests.
-7. Adversarial conformance suite.
-8. Security and dependency checks.
-9. Build/package.
-10. Generate provenance/checksum and release report.
+| Step | Behavior |
+|---|---|
+| Checkout | `actions/checkout@v4` with full history (`fetch-depth: 0`). |
+| Runtime | `actions/setup-node@v4` with Node 22. |
+| Git identity | Sets a CI Git identity for gate fixtures. |
+| Install | `npm ci --ignore-scripts` from the committed lockfile. |
+| Self-gate | `node bin/proofline.mjs gate --ci`, adding `--base ${{ github.event.before }}` for push events. |
+| Artifact | Always uploads `.proofline/reports/` as `proofline-report`. |
 
-The workflow in `.github/workflows/proofline.yml` runs the self-gate (`node bin/proofline.mjs gate --ci`) on every push to `main` and on pull requests, with the branch tip before the push as the base, and uploads the evidence report. Documentation CI must not be misrepresented as software verification.
+`--ci` uses the contract's `ci.tasks` list and skips `pushed` criteria. If that list is empty, the command validates the contract instead of running task gates. The previous-tip base prevents a fresh push checkout from passing diff-based checks against an empty diff.
 
-## Release discipline
+Documentation uploaded as an artifact is not itself software verification. This repository workflow is also not a published reusable GitHub Action or an L2 receipt attestation service.
 
-- Version schemas independently or document compatibility in the package versioning policy.
-- Record commit, build inputs, test results, and artifact digests.
-- Publish release notes with added behaviour, limitations, migration notes, and known issues.
-- Never publish a release based only on the agent's assertion that it is ready.
-- Keep a release checklist and a rollback/recovery plan.
+## Review and release discipline
+
+- Keep `main` coherent and CI-checked; use short-lived branches and pull requests.
+- Name the requirement or task and update tests, current-facing docs, and the changelog as appropriate.
+- Require explicit review for command execution, evidence integrity, signatures/receipts, gate logic, permissions, and schema changes.
+- Do not weaken a mandatory gate without owner approval and a recorded rationale.
+- Record the package version, revision, test evidence, and known limitations for any prerelease.
+
+The current package version is `0.2.0-next.2` on the `next` line. Do not infer a stable release from that version. The Apache-2.0 CLI and future reusable Action are intended to remain free; Marketplace publication is not claimed. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is **PLANNED**, not an existing release or production service.
