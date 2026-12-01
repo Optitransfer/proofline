@@ -1,64 +1,51 @@
 # 02 — Requirements
 
-This is the initial normative requirements baseline. IDs are stable references for issues, tests, reports, and changes. `MUST` is mandatory for MVP unless explicitly re-scoped through an ADR and changelog entry.
+This is the original design-requirement baseline with current implementation annotations. The IDs remain useful references. Original **MUST/SHOULD/COULD** priorities are not claims of completion, and this document is not an MVP acceptance certificate.
+
+Status annotations below mean **Current** (implemented in the described form), **Partial** (a narrower implementation exists), **Future** (not implemented), or **Changed** (the implementation uses a different explicit model).
 
 ## Functional requirements
 
-| ID | Priority | Requirement | Acceptance evidence |
-|---|---|---|---|
-| REQ-001 | MUST | The system MUST create or load a versioned task contract before enforcement. | Contract schema tests; invalid-contract rejection |
-| REQ-002 | MUST | The contract MUST express acceptance criteria, exclusions, constraints, required checks, and risk/approval policy. | Schema and contract round-trip tests |
-| REQ-003 | MUST | The system MUST preserve the accepted contract separately from agent-authored task notes. | Mutation/tampering tests |
-| REQ-004 | MUST | The observer MUST ingest supported adapter events and validate event schema/version. | Adapter conformance suite |
-| REQ-005 | MUST | Every evidence record MUST identify its source, timestamp, task/run, revision where applicable, and result state. | Evidence schema tests |
-| REQ-006 | MUST | The system MUST distinguish `passed`, `failed`, `skipped`, `not_run`, and `inconclusive`. | State-transition tests |
-| REQ-007 | MUST | Each acceptance criterion MUST resolve to evidence, an explicit exception, or an unresolved gap. | Traceability report tests |
-| REQ-008 | MUST | Verification MUST be able to run configured checks independently of the implementing agent's claims. | End-to-end test with deliberately false claim |
-| REQ-009 | MUST | The system MUST compare requested scope, observed changes, checks, and delivery claims. | Scope-drift and reconciliation fixtures |
-| REQ-010 | MUST | Delivery status MUST distinguish `verified`, `partial`, `blocked`, and `unverified`. | Decision matrix tests |
-| REQ-011 | MUST | Mandatory failed, skipped, stale, or absent evidence MUST NOT be reported as verified. | Negative delivery-gate tests |
-| REQ-012 | MUST | Corrective feedback MUST cite the gap, requirement ID, supporting evidence, and next action. | Feedback contract tests |
-| REQ-013 | MUST | Corrective retries MUST be bounded and repeated-loop detection MUST exist. | Retry-limit and loop fixtures |
-| REQ-014 | MUST | The system MUST emit human-readable and machine-readable reports. | Snapshot/schema tests |
-| REQ-015 | MUST | The system MUST work without any external context store or network connection for local workflows. | Offline integration test |
-| REQ-016 | MUST | The system MUST record human-approved exceptions with actor, rationale, scope, and timestamp. | Exception audit tests |
-| REQ-017 | SHOULD | The system SHOULD support baseline and final revision comparison. | Git integration tests |
-| REQ-018 | SHOULD | The system SHOULD support report export and verification replay. | Replay integration test |
-| REQ-019 | SHOULD | The system SHOULD expose a stable adapter contract for future agent integrations. | Contract test harness |
-| REQ-020 | COULD | The system COULD integrate with an external context store for prior decisions and accepted exceptions. | Optional integration tests |
+| ID | Priority | Requirement and current alignment |
+|---|---|---|
+| REQ-001 | MUST | **Current:** `proofline/1` contracts are created/loaded and validated before task verification. |
+| REQ-002 | MUST | **Partial:** criteria, scope, constraints, stop rules, approvals, and signatures exist; there is no general risk-tier/exclusion schema. |
+| REQ-003 | MUST | **Partial:** approval markers and owner signatures protect contract bytes, but a same-user agent can still alter local files; stronger enforcement needs repository protections and CI. |
+| REQ-004 | MUST | **Future:** no normalized adapter-event observer or event-schema conformance suite. MCP and the Claude Code Stop hook are the current integrations. |
+| REQ-005 | MUST | **Changed:** evidence entries have `seq`, `ts`, `type`, `actor`, `data`, `prev`, and `hash`; revision/result fields depend on entry type rather than one uniform schema. |
+| REQ-006 | MUST | **Changed:** criteria use `pass`, `fail`, `flaky`, `error`, `blocked`; gate decisions use PASS/FAIL/BLOCKED. The proposed generic five-state model is not used. |
+| REQ-007 | MUST | **Partial:** each criterion receives a result and detail; there is no general requirement-exception/waiver resolution model. |
+| REQ-008 | MUST | **Current:** `verify` and `gate` independently rerun configured checks and reject unsupported submitted claims. |
+| REQ-009 | MUST | **Current:** base-relative changed paths, scope, verifier results, forbidden findings, and claims are compared. |
+| REQ-010 | MUST | **Changed:** derived task statuses are `not_started`, `in_progress`, `verified`, `failed`, `blocked`; `partial` and `unverified` are not terminal CLI decisions. |
+| REQ-011 | MUST | **Current:** mandatory non-pass results, unrunnable checks, forbidden actions, and evidence-chain/contract failures cannot produce PASS. |
+| REQ-012 | MUST | **Partial:** corrective output names the criterion, evidence detail, and next action; requirement IDs are included only when present in task text. |
+| REQ-013 | MUST | **Partial:** corrective text names `defaults.max_corrective_cycles` (default 3), but retries are not enforced by a run controller and repeated-finding detection is not implemented. |
+| REQ-014 | MUST | **Current:** gates write JSON and Markdown reports under `.proofline/reports/`. |
+| REQ-015 | MUST | **Current with qualification:** local checks need no hosted service; `pushed`, installation, and explicit network integrations have their own network requirements. |
+| REQ-016 | MUST | **Future:** no rich exception record with actor, rationale, scope, and timestamp. Approval markers and owner signatures are narrower contract-change controls. |
+| REQ-017 | SHOULD | **Current:** base/head selection, base-relative diffs, red-green worktrees, and fresh-clone safeguards exist. |
+| REQ-018 | SHOULD | **Partial:** signed receipts support offline verification and optional recomputation; general report replay/export is not implemented. |
+| REQ-019 | SHOULD | **Future:** no general adapter-event contract. The current integration surface is the CLI/MCP tool set, with compatibility still at a prerelease version. |
+| REQ-020 | COULD | **Partial:** explicit `--vault` can attach a local HiveVault digest and note; it cannot satisfy task checks. |
 
 ## Non-functional requirements
 
-| ID | Requirement | Initial acceptance target |
-|---|---|---|
-| NFR-001 | Local-first | Core contract, evidence, and report path works offline. |
-| NFR-002 | Deterministic decisions | Same contract, policy, evidence set, and verifier version produce the same gate decision. |
-| NFR-003 | Explainability | Every block identifies one or more unmet gates and the evidence behind the decision. |
-| NFR-004 | Performance | Establish a measured baseline; avoid arbitrary latency promises before pilot data. |
-| NFR-005 | Safety | Commands run only through explicit policy; timeout and output-size limits exist. |
-| NFR-006 | Privacy | No telemetry by default; evidence redaction and local storage documented. |
-| NFR-007 | Portability | Reports are plain text/JSON with schema versions and no hosted-service dependency. |
-| NFR-008 | Recoverability | Interrupted runs are recoverable without silently promoting status. |
-| NFR-009 | Compatibility | Adapter and report schemas are versioned and migration policy documented. |
-| NFR-010 | Testability | Core state machine and policy decisions are testable without live AI-provider calls. |
+| ID | Current alignment |
+|---|---|
+| NFR-001 | Local contract, evidence, verification, and reports work without a hosted service. Remote Git and optional integrations are explicit exceptions. |
+| NFR-002 | Gate rules are deterministic for the same resolved inputs, but command tests, metrics, remote state, and external tools can change results. |
+| NFR-003 | Reports list criterion results, blockers, forbidden findings, base/head, contract hash, and claims. |
+| NFR-004 | Command and metric durations are captured where implemented; no product-level latency promise or aggregate baseline is asserted. |
+| NFR-005 | Timeouts and output buffers exist. There is no general command allowlist; optional isolation requires explicit `--isolated` and a supported image/runtime. |
+| NFR-006 | No default telemetry or background upload exists. Captured output is not automatically secret-redacted; `--vault` is explicit. |
+| NFR-007 | Reports are JSON/Markdown and contract receipts are JSON DSSE envelopes. There is no universal versioned run/report bundle. |
+| NFR-008 | Evidence is appended and reports have latest/timestamped files; interrupted or unrunnable checks do not silently become PASS. |
+| NFR-009 | Contract schema is `proofline/1` and receipt predicate is `receipt/v1`; a general adapter/report migration policy is future work. |
+| NFR-010 | Core tests use local fixtures and Node's test runner without live AI-provider calls. |
 
-## MVP acceptance criteria
+## Acceptance interpretation
 
-The MVP cannot be declared complete until all of the following are demonstrated:
+Do not use the old unchecked MVP list as a release claim. Current evidence is the code, regression tests, and task gate reports for an identified revision. In particular, rich human exceptions, generic adapter observation, and enforced retry/loop control remain incomplete. The prerelease package version is `0.2.0-next.2`, not a stable-release declaration.
 
-- [ ] A contract can be created, validated, frozen for a run, and versioned.
-- [ ] One supported agent can be observed through a real task lifecycle.
-- [ ] The changed revision and permitted verification commands are captured.
-- [ ] A deliberately omitted requirement is detected.
-- [ ] A deliberately false “all tests passed” claim is rejected when evidence disagrees or is absent.
-- [ ] A skipped mandatory check cannot produce `verified`.
-- [ ] Scope drift is reported with changed paths and a contract reference.
-- [ ] Retry limits prevent unbounded corrective loops.
-- [ ] Human exceptions are explicit and visible in the final report.
-- [ ] Reports can be read without Proofline running.
-- [ ] Offline tests and end-to-end tests pass in CI.
-- [ ] Security review covers command execution, secrets, path handling, and adapter trust.
-
-## Change control
-
-A requirement may be changed only with a recorded rationale, impact assessment, updated acceptance evidence, and (for architectural or trust-boundary changes) an ADR. The implementing agent cannot silently weaken the contract it is being evaluated against.
+Requirement changes need a recorded rationale, impact assessment, updated evidence, and an ADR when architecture or trust boundaries change.

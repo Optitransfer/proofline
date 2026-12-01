@@ -98,11 +98,24 @@ export function contractCreate(root, spec) {
   return { task: t, valid: errs.length === 0, problems: errs };
 }
 
-export function taskNext(root, { owner, base: explicitBase } = {}) {
+export function taskNext(root, { owner, base: explicitBase, task: requested } = {}) {
   const settled = settleLanded(root);
   let c;
   try { c = C.load(root); } catch { c = { tasks: [] }; }
-  const n = E.next(root, { owner, skip: c.tasks.map((t) => t.id).filter((id) => landedWhy(root, id)) });
+  C.checkOwner(c, owner);
+  let n;
+  if (requested) {
+    const t = c.tasks.find((candidate) => candidate.id === requested);
+    if (!t) throw new Error(`unknown task ${requested}`);
+    if (!C.inLane(t, owner)) throw new Error(`task ${requested} is owned by ${t.owner || 'another lane'}`);
+    const status = E.taskStatus(root, c);
+    const skip = c.tasks.map((candidate) => candidate.id).filter((id) => landedWhy(root, id));
+    const waiting = (t.depends_on || []).filter((id) => status[id]?.status !== 'verified' && !skip.includes(id));
+    if (waiting.length) throw new Error(`task ${requested} waits on ${waiting.join(', ')}`);
+    n = { done: false, task: t.id, phase: t.phase, status: status[t.id]?.status || 'not_started', brief: E.brief(c, t, status) };
+  } else {
+    n = E.next(root, { owner, skip: c.tasks.map((t) => t.id).filter((id) => landedWhy(root, id)) });
+  }
   if (n.task && (n.status === 'not_started' || explicitBase)) {
     const loaded = C.load(root);
     let base;

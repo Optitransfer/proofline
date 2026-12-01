@@ -1,28 +1,36 @@
 # ADR-0001: Product boundary and independence
 
-- Status: Accepted
+- Status: Accepted design decision; current implementation notes below
 - Date: 2026-10-14
 
 ## Context
 
-Agent frameworks already expose hooks and lifecycle events. A thin hook wrapper would be easy to copy and would not solve the central problem: whether the requested work was actually completed and independently verified.
+Agent frameworks expose hooks and lifecycle events. A thin hook wrapper would not answer whether requested work was completed and independently verified.
 
 ## Decision
 
-Build the product around an accepted task contract, evidence ledger, independent verification, reconciliation, and delivery decision. Hooks/adapters are replaceable integration layers. HiveVault is optional.
+Build the product around an accepted task contract, evidence, independent verification, reconciliation, and a delivery decision. Hooks and integrations are replaceable boundaries. HiveVault is optional and cannot satisfy current-run verification.
+
+## Current implementation notes
+
+The current implementation realizes this boundary through `proofline/1` contracts, deterministic CLI/MCP verification, Git hooks, a hash-chained JSONL evidence log, JSON/Markdown reports, and L0/L1 receipts. The package runs on Node.js 22+ and has a runtime dependency on `@optitransfer/agentkey` 0.1.1.
+
+The generalized vendor adapter, normalized event stream, observer, and run coordinator described in early architecture material are future design. Current agent integrations are MCP and the Claude Code Stop hook. Evidence export is file-based; there is no general replayable run bundle.
 
 ## Consequences
 
 Positive:
-- Core value is not tied to a single agent.
-- Evidence can be exported and audited independently.
-- Standalone use is possible.
+
+- The decision engine is not tied to a model provider or hosted context service.
+- Agent claims remain separate from independently rerun checks.
+- Local reports and receipts can be inspected without a hosted Proofline service.
 
 Trade-offs:
-- More upfront design and conformance work than a prompt-only tool.
-- Verification quality is limited by the quality of the contract and available oracles.
-- The first adapter must be selected carefully to avoid premature generalization.
+
+- Verification quality is limited by contract quality and available oracles.
+- A same-machine agent remains inside many local trust boundaries; independent CI and repository protections are still needed.
+- Generic adapter portability and rich exception workflows remain future work.
 
 ## Revisit when
 
-Pilot evidence shows that the core abstraction is too heavy, or a specific host imposes lifecycle constraints that materially change the architecture.
+A host integration requires lifecycle facts the current CLI/MCP/Git-hook model cannot represent, or independent CI attestation changes the receipt trust boundary.

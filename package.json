@@ -61,7 +61,6 @@
     "@optitransfer/agentkey": "0.1.1"
   },
   "devDependencies": {
-    "@optitransfer/agentkey": "0.1.1",
     "hivevault": "0.3.3"
   }
 }

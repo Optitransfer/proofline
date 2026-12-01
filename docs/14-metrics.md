@@ -1,40 +1,41 @@
 # 14 — Metrics and evaluation
 
-## Primary product question
+## Status
 
-Does Proofline catch meaningful omissions and unsupported completion claims at an acceptable cost in latency, false blocks, and user attention?
+This is a **proposed evaluation framework**, not a results report. The repository contains no published pilot dataset, measured adoption, customer counts, production-service metrics, or numerical go/no-go results.
 
-## Metrics
+## Product question
 
-| Metric | Definition | Why it matters |
+Does Proofline catch meaningful omissions and unsupported completion claims at an acceptable cost in latency, false blocks, and reviewer attention?
+
+## Candidate metrics
+
+| Metric | Definition | Current evidence source |
 |---|---|---|
-| Verified omission catches | Confirmed missing requirements caught before delivery | Core value |
-| False completion claims blocked | Delivery claims contradicted by evidence | Trust value |
-| False-positive blocks | Blocks later judged unnecessary or incorrect | Adoption risk |
-| Missed defects/omissions | Known pilot issues not detected | Reliability risk |
-| Mandatory evidence coverage | Mandatory criteria with fresh, sufficient evidence / all mandatory criteria | Traceability |
-| Stale-evidence rejection rate | Stale evidence correctly prevented from satisfying gates | Evidence freshness |
-| Mean verification latency | Time added by verification, split by deterministic and model-assisted steps | Workflow cost |
-| Interruptions per task | Agent/user interruptions introduced by the tool | Usability |
-| Corrective cycles | Number of guidance/retry cycles per run | Loop/noise risk |
-| Human review burden | Minutes spent reviewing findings and reports | Adoption |
-| Reproducible decision rate | Decisions replayed from captured contract/policy/evidence with same result | Auditability |
+| Confirmed omission catches | Human-confirmed missing requirements caught before delivery | Requires an external evaluation ledger; not aggregated by the CLI. |
+| False completion claims blocked | Submitted claims rejected because they conflict with gate evidence | Gate JSON `claims` and decision. |
+| False-positive blocks | FAIL/BLOCKED outcomes later judged incorrect | Requires human review labels; not automatically known. |
+| Missed defects or omissions | Known evaluation issues not detected | Requires an independent issue set. |
+| Mandatory criterion coverage | Mandatory criteria with passing current-revision evidence / all mandatory criteria | Gate JSON criterion results. |
+| Verification latency | Duration of configured checks and overall added workflow time | Per-command/metric evidence where recorded; overall workflow time needs external measurement. |
+| Corrective cycles | Verify/fix repetitions per task | Evidence history; no built-in aggregate metric or enforced loop counter. |
+| Reused results | Command/metric PASS results reused instead of rerun | Gate JSON/Markdown `reused` section. |
+| Review burden | Human time spent reviewing contracts, findings, and reports | Requires external measurement. |
+| Decision reproducibility | Whether rerunning the same identified base/head/contract gives the same result | Reproduction exercise; not a current aggregate score. |
 
-## Pilot design
+`proofline status` uses `verified` as a derived task status after a PASS gate. Evaluation reports should not confuse that local task label with product-level validation, production readiness, or a hosted L2 attestation.
 
-- Select a representative set of real tasks, including known failure examples.
-- Establish expected acceptance criteria before running the agent.
-- Compare normal agent workflow with observe mode first.
-- Label each finding as true positive, false positive, duplicate, or inconclusive.
-- Measure total added time and user intervention.
-- Include cases where the agent succeeds cleanly; do not evaluate only failures.
-- Do not claim statistical generality from a small pilot.
+## Proposed evaluation design
 
-## Initial go/no-go
+1. Select representative tasks, including clean successes and seeded omissions or false claims.
+2. Write and approve acceptance criteria before implementation.
+3. Record exact base, HEAD, contract hash, Node version, and command environment.
+4. Label findings as true positive, false positive, duplicate, or inconclusive in a separate review set.
+5. Measure added time and human interventions, and include the cost of writing adequate contracts.
+6. Publish denominators and limitations with any result; do not generalize from a small sample.
 
-No numerical threshold is asserted before baseline data exists. The pilot should agree thresholds in advance for:
-- minimum confirmed useful catches;
-- maximum false-positive block rate;
-- maximum added latency;
-- maximum user review burden;
-- no tolerance for a false `verified` status in the mandatory negative fixtures.
+The CLI does not automatically label catches, conduct a controlled pilot, or upload telemetry. Optional `pushed`, package-install, and explicitly requested HiveVault operations can use the network; local deterministic checks do not require a hosted Proofline service.
+
+## Go/no-go thresholds
+
+No numerical product threshold is currently asserted. Before an evaluation, define targets for useful catches, false-positive blocks, latency, and review burden. Mandatory regression fixtures should never convert failed, flaky, missing, or unrunnable evidence into PASS.

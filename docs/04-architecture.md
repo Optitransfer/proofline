@@ -1,79 +1,79 @@
 # 04 — Architecture
 
-## Architectural rule
+This document describes the current implementation first. The earlier adapter/run-coordinator architecture is retained only as future design direction.
 
-Keep the policy and decision engine independent from the agent adapter. Agent integrations translate events and actions; they must not own the truth of the delivery decision.
-
-## Component view
+## Current component view
 
 ```mermaid
 flowchart TB
-    CLI[CLI / local API] --> CONTRACT[Contract loader and validator]
-    CLI --> RUN[Run coordinator]
-    CONTRACT --> POLICY[Policy and gate engine]
-    RUN --> ADAPTER[Agent adapter]
-    RUN --> OBS[Event observer]
-    ADAPTER --> OBS
-    OBS --> LEDGER[Evidence ledger]
-    GIT[Workspace / Git inspector] --> LEDGER
-    CHECKS[Policy-controlled check runner] --> LEDGER
-    LEDGER --> TRACE[Requirement traceability]
-    TRACE --> VERIFY[Independent verifier]
-    POLICY --> VERIFY
-    VERIFY --> RECON[Reconciliation engine]
-    RECON --> DECISION[Delivery decision]
-    DECISION --> REPORT[JSON + Markdown report]
-    RECON --> FEEDBACK[Bounded corrective feedback]
-    FEEDBACK --> RUN
-    HUMAN[Human approval] --> POLICY
-    HV[Optional HiveVault connector] -. prior context only .-> CONTRACT
+    CLI[bin/proofline.mjs] --> GUIDED[Guided setup and approval]
+    CLI --> CONTRACT[Contract loader and validator]
+    CLI --> ENGINE[Verify, steer, gate, next, status]
+    MCP[src/mcp.mjs] --> ENGINE
+    GUIDED --> CONTRACT
+    GUIDED --> SIGN[Owner approval and signature]
+    CONTRACT --> ENGINE
+    ENGINE --> CHECKS[Deterministic verifiers]
+    ENGINE --> CLAIMS[Claim reconciliation]
+    CHECKS --> GIT[Git worktrees, diffs, remotes]
+    CHECKS --> SANDBOX[Optional command isolation]
+    ENGINE --> EVIDENCE[Hash-chained JSONL evidence]
+    ENGINE --> REPORT[JSON and Markdown gate reports]
+    RECEIPT[Receipt builder and verifier] --> ENGINE
+    RECEIPT --> AGENTKEY[agentkey runtime dependency]
+    VAULT[Optional HiveVault HTTP digest] -. explicit --vault only .-> RECEIPT
 ```
 
-## Logical modules
+## Implemented modules
 
-1. **Contract** — schema, validation, freeze/version, approved amendments.
-2. **Run coordinator** — run lifecycle, state transitions, timeout and retry budgets.
-3. **Adapters** — vendor-specific lifecycle event and action translation.
-4. **Observer** — normalized event stream and workspace/revision observations.
-5. **Evidence ledger** — append-oriented records, references, hashes, redaction metadata.
-6. **Check runner** — allowlisted commands, controlled environment, captured outputs and exit status.
-7. **Traceability engine** — requirement-to-change-to-test/evidence graph.
-8. **Verifier** — requirement coverage, freshness, regression challenges, claim checks, policy checks.
-9. **Reconciler** — compares contract, actual diff, check outcomes, exceptions, and agent delivery claims.
-10. **Gate engine** — deterministic terminal status and policy enforcement.
-11. **Reporter** — portable Markdown and JSON output.
-12. **Optional context connector** — retrieves prior decisions from HiveVault without elevating them to current-run proof.
+| Module | Responsibility |
+|---|---|
+| `bin/proofline.mjs` | CLI parsing, flag validation, command dispatch, and process exit codes. |
+| `src/guided.mjs` | `setup`, plain-title task scaffolding, interactive approval, and bounded `watch`. |
+| `src/contract.mjs`, `src/decompose.mjs` | `proofline/1` validation, task graph, scaffolds, weakening detection, merge/coverage, and deterministic proposals. |
+| `src/signature.mjs` | Canonical contract hash, owner signing through agentkey, and verification against `guard/owner.pub`. |
+| `src/engine.mjs` | Base selection, verify/gate orchestration, corrective instructions, reports, task status, and next/brief. |
+| `src/checks.mjs` | The ten verifier implementations and Git/base operations. |
+| `src/forbidden.mjs`, `src/claims.mjs` | Base-diff forbidden-action heuristics and report-line reconciliation. |
+| `src/evidence.mjs`, `src/cache.mjs` | Hash-chained evidence and opt-in reuse of clean-tree command/metric PASS results. |
+| `src/isolate.mjs` | Optional Docker, Podman, or bubblewrap execution for command, red-green, and metric checks. |
+| `src/receipt.mjs`, `src/verify-receipt.mjs` | Contract/zero-config receipts, DSSE signing, schema/subject checks, and offline verification. |
+| `src/mcp.mjs` | Newline-delimited JSON-RPC MCP server on stdio with nine tools. |
+| `src/hook-stop.mjs` | Claude Code Stop-hook installation and zero-config receipts for new session commits. |
+| `src/vault.mjs` | Explicit optional HiveVault digest and note requests. |
 
-## Dependency direction
+The decision engine does not call a model and does not require HiveVault. The package does require Node.js 22+, Git for repository operations, Bash for configured host commands, and the runtime package `@optitransfer/agentkey` 0.1.1.
 
-`adapters -> normalized events -> ledger -> verifier -> reconciler -> gate/report`
+## Current storage
 
-The verifier must not depend on a particular agent SDK. The gate engine must not depend on network access, model calls, or HiveVault. Model-assisted review may be an optional signal, but it must be labelled as such and cannot override hard evidence rules.
-
-## Proposed storage
-
-MVP: local run directory with versioned JSON records and report artifacts; a small embedded database may be considered only if evidence querying proves awkward. Avoid committing secrets or large raw outputs by default. Large outputs may be stored as bounded artifacts referenced by digest and path.
-
-Suggested local layout:
+`proofline.json` and, once owner signing is armed, `proofline.json.sig` and `guard/owner.pub` are repository files. Runtime state is local and ignored by default:
 
 ```text
 .proofline/
-  config.yaml
-  contracts/
-  runs/
-    <run-id>/
-      run.json
-      events.jsonl
-      evidence/
-      findings.json
-      report.json
-      report.md
+  config.json                 local approvals configuration
+  active                      active task ID
+  evidence.jsonl              hash-chained evidence entries
+  proposals/                  guided proposals and contract diffs
+  reports/
+    <TASK>-<timestamp>.json
+    <TASK>-<timestamp>.md
+    <TASK>-latest.json
+    <TASK>-latest.md
+  receipts/<head-sha7>.json   default contract receipt
+  cache/                      optional reusable PASS pointers
+  session                     Claude Code Stop-hook progress
 ```
 
-## Architectural constraints
+There is no `config.yaml`, `runs/` directory, normalized `events.jsonl` store, embedded database, or mandatory hosted control plane.
 
-- Evidence is append-oriented; corrections supersede earlier records.
-- Every decision records verifier/policy/schema versions.
-- Any model-generated finding is distinguishable from deterministic checks.
-- A policy change during a run is versioned and must not silently rewrite the earlier decision.
-- The final report names the workspace revision it describes.
+## Dependency and trust direction
+
+`CLI or MCP -> contract/engine -> checks and claim reconciliation -> evidence and report`
+
+Agent-authored evidence and claims never satisfy a gate by themselves. Owner signatures and approval markers protect contract changes only under their documented local trust assumptions. The optional HiveVault integration attaches a digest to a receipt; it is not current-run test evidence.
+
+## Future design, not implemented
+
+The original design proposed a general run coordinator, normalized agent-event schema, vendor adapter matrix, observer, rich requirement-to-change graph, exception workflow, and portable run directory. Those components do not exist as described. Current integrations are the MCP tool boundary, Git hooks, and the Claude Code Stop hook.
+
+A reusable Apache-2.0 GitHub Action is planned. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is also **PLANNED**, not implemented or production-ready. No Marketplace publication, stable release, customers, or adoption is claimed.

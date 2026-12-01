@@ -1,69 +1,63 @@
 # 07 — Evidence model
 
-## Evidence record fields
+## Actual evidence entry
 
-The exact schema will be versioned in implementation. Every record should support the following fields:
+Proofline appends JSON objects to `.proofline/evidence.jsonl`. Each entry has this envelope:
 
-| Field | Purpose |
+| Field | Meaning |
 |---|---|
-| `schema_version` | Parse/migration contract |
-| `evidence_id` | Stable unique identifier |
-| `run_id` | Run that produced or collected it |
-| `kind` | `command`, `test`, `diff`, `agent_claim`, `review`, `approval`, `environment`, `observation`, etc. |
-| `source` | Adapter, runner, repository inspector, human, or verifier |
-| `created_at` | Timestamp with timezone |
-| `requirement_ids` | Related requirements where known |
-| `revision` | Commit/tree/workspace identifier, where applicable |
-| `environment` | Relevant runtime/tool versions and configuration fingerprint |
-| `result` | `passed`, `failed`, `skipped`, `not_run`, `inconclusive`, `stale`, or `waived` |
-| `command` | Structured argv, working directory, and policy ID for executed checks |
-| `exit_code` | Process result where applicable |
-| `output_ref` | Reference to bounded/sanitized output artifact |
-| `digest` | Content digest for integrity and deduplication |
-| `redactions` | Fields/content omitted or redacted and reason |
-| `supersedes` | Prior record IDs replaced by a corrected observation |
-| `notes` | Short explanation, not a substitute for structured fields |
+| `seq` | Zero-based sequence number. |
+| `ts` | ISO timestamp. |
+| `type` | Entry type, such as `init`, `task_started`, `contract_task_added`, `claim`, `result`, `gate`, or a caller-supplied evidence type. |
+| `actor` | `proofline` by default, or `agent` for submitted claims. |
+| `data` | Type-specific payload. |
+| `prev` | Previous entry hash, or 64 zeroes for genesis. |
+| `hash` | SHA-256 of the canonical entry body without `hash`. |
 
-## Command evidence
+There is no uniform `schema_version`, `evidence_id`, `run_id`, `requirement_ids`, `redactions`, or `supersedes` field. Revision, contract hash, criterion, and result data live inside `data` where relevant. `seq` and `hash` identify entries; failed history is appended rather than rewritten.
 
-A `command` criterion records one evidence object per run. A run that failed is re-run (`defaults.flaky_reruns`), and the evidence then holds both runs as `first` and `rerun`, so a flaky result shows which tests failed on the first run and passed on the re-run.
+Writes serialize the read-tail/append transaction with a per-log lock, then use append mode and `fsync`. `proofline evidence verify` checks sequence continuity, previous hashes, and every entry hash. An edit, deletion, or reorder breaks verification and blocks subsequent gates. This is tamper evidence, not protection against a same-user actor replacing the whole log and other local state.
 
-| Field | Purpose |
+## Command and metric evidence
+
+A `command` criterion records the command, exit, duration, timeout flag, parsed test counts, output tail, and output digest where available. A failed command can be rerun according to `defaults.flaky_reruns`; evidence then retains `first` and `rerun`.
+
+| Field | Current behavior |
 |---|---|
-| `cmd`, `exit`, `ms`, `timedOut` | The command as run, its exit code, its duration and whether it hit `timeout_s` |
-| `counts` | `tests`, `pass`, `fail`, `skipped`, `todo` and `cancelled` from node's summary (`# fail 3` or `ℹ fail 3`) |
-| `out_tail` | The last 1,200 characters of stdout and stderr |
-| `failing` | The names of the failed tests found anywhere in the output, not only in `out_tail`: TAP `not ok <n> - <name>` lines, spec and dot reporter `✖ <name> (<ms>ms)` lines, and the `failing tests:` summary node prints at the end. Tests marked TODO or SKIP (in the spec reporter, a `# <reason>` after the duration) are left out. Repeats are dropped, the order is that of first appearance, and the list holds at most 100 names. Output in another format gives an empty list; `out_tail` still holds its end |
-| `failing_total` | Present only when more than 100 names were found: how many there were |
+| `cmd`, `exit`, `ms`, `timedOut` | Command as run, exit code, duration, and timeout state. |
+| `counts` | Recognized Node test counts: tests, pass, fail, skipped, todo, and cancelled. Other output formats may provide no counts. |
+| `out_tail` | Last 1,200 characters of stdout/stderr. |
+| `failing` | Up to 100 recognized failing Node test names, without skip/todo entries or duplicates. |
+| `failing_total` | Total when more than 100 failing names were found. |
+| `output_sha256` | Digest of captured output where recorded. |
 
-The FAIL detail names the first 10 failing tests (`9 tests failed: a, b, c`, then `and <n> more` past 10), and the gate report lists every recorded name under **Failing tests**, per run.
+Metric evidence includes the measured value and machine context such as load, CPU count, and resolved Node version. A busy machine above `defaults.max_load_per_cpu` is blocked before the bench runs.
 
-## Evidence rules
+**Output is not automatically secret-redacted.** Contract commands run with user permissions, and captured tails or structured evidence can contain sensitive values. Do not print secrets from checks; review artifacts before exporting them.
 
-- Capture the exact revision against which each check ran.
-- A check run before a relevant change is stale for the changed behaviour unless freshness policy proves otherwise.
-- With `defaults.reuse_results` on, a `command` or `metric` PASS is recorded as a `result` entry, and a later verify or gate on the same HEAD with a clean tree may reuse it (key: verifier, HEAD, node version, the env vars the command names) for up to `reuse_max_age_h` hours. The reused result is read from that entry, only while it is in an intact chain with the hash the cache file stored, and the report names it: `reused from <time> (evidence entry <n>)`.
-- Preserve failed results after a later retry passes; final state may improve but history must not be rewritten.
-- Bound output size and execution time.
-- Redact secrets before persistence; do not assume command output is safe.
-- Record why a check was skipped or could not run.
-- Separate raw source evidence from verifier interpretation.
-- A hash protects integrity, not semantic validity.
-- Evidence may be exported without including full source code or secrets.
+## Reports and other local artifacts
 
-## Evidence lifecycle
+A CLI verify/gate writes:
 
-```mermaid
-flowchart LR
-    S[Source event / check] --> N[Normalize + validate]
-    N --> R[Redact + bound]
-    R --> H[Digest + assign ID]
-    H --> L[Append to ledger]
-    L --> F[Link to requirements/findings]
-    F --> D[Gate decision]
-    D --> P[Portable report]
+```text
+.proofline/reports/<TASK>-<timestamp>.json
+.proofline/reports/<TASK>-<timestamp>.md
+.proofline/reports/<TASK>-latest.json
+.proofline/reports/<TASK>-latest.md
 ```
 
-## Report portability
+Reports include task/revision/base/contract hash, criterion results, failing test names, reused results, measured values, forbidden actions, blockers, claims, changed scope, corrective instructions, status vocabulary, and known limitations. There is no separate `runs/<run-id>/report.json` store.
 
-The report must contain sufficient metadata to interpret the decision after the local process exits: contract version, run ID, revision, policy/verifier versions, requirement status, check status, exceptions, findings, and artifact references. Any omitted raw data must be clearly marked as omitted/redacted and not silently treated as inspected.
+Contract receipts default to `.proofline/receipts/<head-sha7>.json`. Their trust semantics are in [receipt.md](receipt.md). Guided proposals, approval configuration, active-task state, and optional cache pointers use other files under `.proofline/`.
+
+## Optional result reuse
+
+With `defaults.reuse_results` enabled, a fresh clean-tree PASS for `command` or `metric` is appended as a `result` entry. `.proofline/cache/<key>.json` points to its sequence and hash. Reuse requires the same key and HEAD, a clean tree, an intact chain, matching entry hash, acceptable age, and metric load constraints. Reports name reused entries explicitly. A FAIL, flaky, blocked, or error result is not cached.
+
+## Portability and export limits
+
+JSON/Markdown reports and JSON receipts can be copied without running Proofline, but there is no general versioned run bundle, evidence-export command, or full decision replay format. Offline `verify-receipt` checks signatures/schema/subjects; optional `--recompute` reruns selected base-relative evidence. Raw source, complete command output, secrets, and external tool state are not automatically packaged or reproduced.
+
+## Future evidence design
+
+The earlier normalized event ledger, redaction metadata, requirement links, finding dispositions, supersession records, and rich exception history remain design proposals. They must not be inferred from the current JSONL envelope.
