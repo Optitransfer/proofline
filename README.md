@@ -7,13 +7,13 @@
 
 # Proofline
 
-[![proofline](https://github.com/Optitransfer/proofline/actions/workflows/proofline.yml/badge.svg)](https://github.com/Optitransfer/proofline/actions/workflows/proofline.yml) [![npm](https://img.shields.io/npm/v/@optitransfer/proofline/next?label=npm%40next)](https://www.npmjs.com/package/@optitransfer/proofline)
+[![proofline](https://github.com/Optitransfer/proofline/actions/workflows/proofline.yml/badge.svg)](https://github.com/Optitransfer/proofline/actions/workflows/proofline.yml) [![npm](https://img.shields.io/npm/v/@optitransfer/proofline?label=npm)](https://www.npmjs.com/package/@optitransfer/proofline)
 
 **The agent says done. Proofline re-runs the contract checks and reconciles the report with the results.**
 
 Proofline is a local-first CLI and MCP server for coding-agent verification. It gives an agent one task from a JSON contract, checks acceptance criteria independently, scans for forbidden changes, gates commits and pushes through Git hooks, and writes evidence and reports. It does not establish that the contract itself is sufficient or that arbitrary software is correct.
 
-Current package version: **`0.2.0-next.2`**. This is a prerelease, not a stable or production-readiness claim. Proofline requires **Node.js 22 or newer** and is licensed under **Apache-2.0**. Its runtime dependency is **`@optitransfer/agentkey` 0.1.1**; it is not a zero-dependency package.
+Current package version: **`0.2.0`**. Proofline requires **Node.js 22 or newer** and is licensed under **Apache-2.0**. Its runtime dependency is **`@optitransfer/agentkey` 0.1.1**; it is not a zero-dependency package.
 
 ## Current capabilities
 
@@ -34,7 +34,7 @@ There is no hosted service in the current implementation. A hosted GitHub App is
 Run these commands in an existing Git repository. `setup` requires both `AGENTKEY_HOME` and an executable `agentkey` on `PATH`; installing both packages locally and using `npx` satisfies the latter.
 
 ```bash
-npm install --save-dev @optitransfer/proofline@next @optitransfer/agentkey
+npm install --save-dev @optitransfer/proofline @optitransfer/agentkey
 export AGENTKEY_HOME="$HOME/.proofline-owner"
 npx proofline setup
 npx proofline task "Add a greeting function"

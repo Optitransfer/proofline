@@ -1,6 +1,6 @@
 {
   "name": "@optitransfer/proofline",
-  "version": "0.2.0-next.2",
+  "version": "0.2.0",
   "description": "Independent V&V for coding agents. The agent says done; Proofline re-runs every check against a contract, rejects claims the evidence does not support, and gates the push.",
   "keywords": [
     "ai-agents",
@@ -34,6 +34,7 @@
   },
   "author": "mgillr",
   "license": "Apache-2.0",
+  "mcpName": "io.github.optitransfer/proofline",
   "private": false,
   "type": "module",
   "bin": { "proofline": "bin/proofline.mjs" },
@@ -42,6 +43,7 @@
     "bin",
     "src",
     "schema",
+    "server.json",
     "docs",
     "AGENTS.md",
     "README.md",

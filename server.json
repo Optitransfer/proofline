@@ -1,0 +1,22 @@
+{
+  "$schema": "static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.optitransfer/proofline",
+  "title": "Proofline",
+  "description": "Independent acceptance checks and evidence receipts for AI-authored code changes.",
+  "repository": {
+    "url": "https://github.com/Optitransfer/proofline",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "registry.npmjs.org",
+      "identifier": "@optitransfer/proofline",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

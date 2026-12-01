@@ -2,7 +2,7 @@
 
 ## Current phase
 
-The repository contains a Node.js 22 CLI, an MCP stdio server, deterministic verification logic, Git hooks, receipts, and tests. The package version is `0.2.0-next.2`, a prerelease. The local package is Apache-2.0 and has a runtime dependency on `@optitransfer/agentkey`.
+The repository contains a Node.js 22 CLI, an MCP stdio server, deterministic verification logic, Git hooks, receipts, and tests. The package version is `0.2.0`. The local package is Apache-2.0 and has a runtime dependency on `@optitransfer/agentkey`.
 
 A reusable GitHub Action and a hosted GitHub App are planned directions, not implemented features. Do not describe them as released, production-ready, Marketplace-published, or adopted.
 
