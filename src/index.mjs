@@ -32,6 +32,12 @@ export function init(root, { hooks = true, project, approvals } = {}) {
   const gi = path.join(root, '.gitignore');
   const cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
   if (!/^\.proofline\/?$/m.test(cur)) { fs.appendFileSync(gi, (cur && !cur.endsWith('\n') ? '\n' : '') + '.proofline/\n'); made.push('.gitignore'); }
+  // A Node project installs Proofline into node_modules/: ignore it, so `git add -A` never stages dependencies.
+  const now = fs.readFileSync(gi, 'utf8');
+  if (fs.existsSync(path.join(root, 'package.json')) && !/^\/?node_modules(\/|\/\*\*)?$/m.test(now)) {
+    fs.appendFileSync(gi, (now && !now.endsWith('\n') ? '\n' : '') + 'node_modules/\n');
+    if (!made.includes('.gitignore')) made.push('.gitignore');
+  }
   if (hooks) made.push(...installHooks(root));
   record(root, 'init', { made });
   return { root, made };
@@ -98,6 +104,46 @@ export function contractCreate(root, spec) {
   return { task: t, valid: errs.length === 0, problems: errs };
 }
 
+/** Files Proofline itself writes during setup, approve and sign. They are the project's Proofline setup, never task work. */
+export const SETUP_FILES = ['.gitignore', 'proofline.json', 'proofline.json.sig', 'guard/owner.pub'];
+
+/**
+ * Before a task's base is pinned: commit Proofline's own setup files when they are new or changed, through the
+ * installed hooks, so the task's diff holds only the task's work. Nothing else is staged or committed.
+ */
+function commitSetupFiles(root) {
+  const files = SETUP_FILES.filter((f) => fs.existsSync(path.join(root, f)));
+  if (!files.length) return null;
+  const st = git(['status', '--porcelain', '--', ...files], root);
+  if (!st.ok || !st.out.trim()) return null;
+  const add = git(['add', '--', ...files], root);
+  if (!add.ok) throw new Error(`could not stage the Proofline setup files: ${add.err}`);
+  let ci = git(['commit', '-q', '-m', 'Add Proofline', '--', ...files], root);
+  // Git has no user identity here (common on a fresh Linux machine or container). The setup commit is Proofline's
+  // own, so it is made as "Proofline" rather than blocking the user; their own commits still need their identity.
+  const noIdentity = !ci.ok && /Author identity unknown|Please tell me who you are|unable to auto-detect|empty ident/i.test(`${ci.err}\n${ci.out}`);
+  if (noIdentity) ci = git(['-c', 'user.name=Proofline', '-c', 'user.email=proofline@localhost', 'commit', '-q', '-m', 'Add Proofline', '--', ...files], root);
+  if (!ci.ok) throw new Error(`could not commit the Proofline setup files (${files.join(', ')}): ${ci.err || ci.out}`);
+  const sha = git(['rev-parse', 'HEAD'], root).out;
+  record(root, 'setup_committed', { commit: sha, files, ...(noIdentity ? { identity: 'Proofline' } : {}) });
+  return { commit: sha, files, noIdentity };
+}
+
+/**
+ * The base a new task starts from. The default base when HEAD adds only Proofline's setup files on top of it
+ * (so a feature branch whose only extra commit is "Add Proofline" starts past that commit); else that default;
+ * else, with no remote, HEAD. Always a resolved commit, never the word HEAD.
+ */
+function setupBase(root, resolvedDefault) {
+  const head = git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], root);
+  if (!head.ok || !head.out) return resolvedDefault || null;
+  if (!resolvedDefault) return head.out;
+  if (resolvedDefault === head.out) return resolvedDefault;
+  if (!git(['merge-base', '--is-ancestor', resolvedDefault, head.out], root).ok) return resolvedDefault;
+  const changed = git(['diff', '--name-only', resolvedDefault, head.out, '--'], root).out.split('\n').filter(Boolean);
+  return changed.length && changed.every((f) => SETUP_FILES.includes(f)) ? head.out : resolvedDefault;
+}
+
 export function taskNext(root, { owner, base: explicitBase, task: requested } = {}) {
   const settled = settleLanded(root);
   let c;
@@ -122,12 +168,18 @@ export function taskNext(root, { owner, base: explicitBase, task: requested } = 
     if (explicitBase) {
       base = resolveBase(root, explicitBase);
       if (!base) throw new Error(`base revision "${explicitBase}" not found`);
-    } else base = resolveBase(root, C.defaultBase(loaded)) || git(['rev-parse', 'HEAD'], root).out;
+    } else {
+      const setupCommit = commitSetupFiles(root);
+      if (setupCommit) n.setup = setupCommit;
+      base = setupBase(root, resolveBase(root, C.defaultBase(loaded)));
+      if (!base) throw new Error('the repository has no commit yet: commit your project once, then run proofline next');
+    }
     record(root, 'task_started', { task: n.task, base, ...(owner ? { owner } : {}) }); n.status = 'in_progress';
   }
   if (n.task) {
     fs.writeFileSync(path.join(root, '.proofline', 'active'), n.task + '\n');
     n.base = E.latestStart(root, n.task);
+    if (n.setup) n.brief += `\n\n## Setup committed\nProofline's setup files (${n.setup.files.join(', ')}) were committed as "Add Proofline" (${n.setup.commit.slice(0, 8)}) so this task's diff holds only its own work. Push or merge that commit with the task.${n.setup.noIdentity ? ' Git has no user identity configured here, so it was committed as "Proofline"; set yours before your own commits: git config user.name "<name>" && git config user.email "<email>".' : ''}`;
     if (n.base) n.brief += `\n\n## Base\nPinned at start: ${n.base}. The pin lives in the local .proofline/ log; in another clone, gate with \`--base ${n.base}\`, or end the task commit message with the trailer \`Proofline-Base: ${n.base}\`.`;
   }
   if (settled) {
@@ -440,13 +492,17 @@ export function hookPrePush(root, { lines, pushUrl } = {}) {
       const activeLive = active && !landedWhy(root, active) ? active : null;
       const jobs = [];
       const unlabeled = [];
+      const inBase = [];
+      const activePin = activeLive ? E.latestStart(root, activeLive) : null;
       for (const sha of commits) {
         const body = git(['log', '-1', '--format=%B', sha], root).out || '';
         const id = taskFromMessage(body, known);
         if (id) jobs.push({ sha, id });
+        else if (activeLive && activePin && git(['merge-base', '--is-ancestor', sha, activePin], root).ok) inBase.push(sha);
         else if (activeLive) jobs.push({ sha, id: activeLive });
         else unlabeled.push(sha);
       }
+      if (!jobs.length && !unlabeled.length && inBase.length) return { ok: true, msg: join(note, `${inBase.length} commit${inBase.length === 1 ? '' : 's'} at or under the base of ${activeLive}; not task work.`) };
       const unlabeledInPush = unlabeled.filter((sha) => !uncertainHistory.has(sha));
       if (jobs.length && unlabeledInPush.length) return { ok: false, msg: join(note, `${unlabeledInPush.length} unlabeled commit${unlabeledInPush.length === 1 ? '' : 's'} cannot be gated: no active task, while other commits name a task.\nNext step: proofline next`) };
       if (!jobs.length) {

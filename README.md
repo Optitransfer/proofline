@@ -47,6 +47,8 @@ The guided sequence is **setup → task → approve → next**. `task` prints th
 
 `setup` pins `guard/owner.pub`, so the approved contract must be signed before `next`, `verify`, or `gate`. Run `contract sign` after each approved contract change. `next` selects an unblocked task, prints its full brief, marks it active, and pins its base revision in the local evidence log.
 
+`setup` adds `.proofline/` and, in a Node project, `node_modules/` to `.gitignore`. Before `next` pins a task's base, it commits Proofline's own setup files (`.gitignore`, `proofline.json`, `proofline.json.sig`, `guard/owner.pub`) as one "Add Proofline" commit when they are new or changed, so the task's diff holds only the task's work; push or merge that commit with the task. The task `task` writes fits the repository: its suite check runs `npm test` when `package.json` has a real test script and `node --test` otherwise, and it asks for a push to the remote's default branch, or for no push when the repository has no remote. On a feature branch, `gate` says when the work is pushed but not yet merged.
+
 Follow the brief: write the failing test first, implement the change, and re-run verification until it passes:
 
 ```bash

@@ -296,6 +296,10 @@ export const verifiers = {
     if (!o.ok) return { status: 'error', detail: `cannot reach ${remote}: ${o.err}` };
     if (o.at) return { status: 'pass', detail: `HEAD ${head.slice(0, 8)} is ${remote}/${branch}`, evidence: { tip: o.tip, behind: 0 } };
     if (o.contains) return { status: 'pass', detail: `HEAD ${head.slice(0, 8)} is on ${remote}/${branch}, ${o.behind} commit${o.behind === 1 ? '' : 's'} under its tip ${o.tip.slice(0, 8)}`, evidence: { tip: o.tip, behind: o.behind } };
-    return { status: 'fail', detail: `HEAD ${head.slice(0, 8)} not pushed: ${remote}/${branch} is ${(o.tip || 'missing').slice(0, 8)}${o.unknown ? ', which could not be fetched to see whether it holds HEAD' : ''}`, evidence: { tip: o.tip || null, unknown: o.unknown } };
+    // Work pushed to another branch of the remote (a feature branch for a pull request) is not lost; it is not landed yet.
+    const elsewhere = git(['branch', '-r', '--contains', head], ctx.root).out.split('\n').map((x) => x.trim())
+      .filter((x) => x.startsWith(`${remote}/`) && !x.includes(' -> ') && x !== `${remote}/${branch}`);
+    const onBranch = elsewhere.length ? `; HEAD is pushed to ${elsewhere[0]}: merge it into ${branch} (for example, merge its pull request), then run gate again` : '';
+    return { status: 'fail', detail: `HEAD ${head.slice(0, 8)} not pushed: ${remote}/${branch} is ${(o.tip || 'missing').slice(0, 8)}${o.unknown ? ', which could not be fetched to see whether it holds HEAD' : ''}${onBranch}`, evidence: { tip: o.tip || null, unknown: o.unknown, ...(elsewhere.length ? { pushed_to: elsewhere } : {}) } };
   },
 };
