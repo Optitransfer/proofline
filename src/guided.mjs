@@ -9,7 +9,7 @@ import { connectClaudeCode } from './hook-stop.mjs';
 import { init, installHooks, approvalsDir, activeTask } from './index.mjs';
 import { git, sha256 } from './util.mjs';
 
-const TASK_SCOPE = 'src/**,bin/**,test/**,docs/**,README.md,CHANGELOG.md,package.json';
+const TASK_SCOPE = 'src/**,bin/**,test/**,docs/**,README.md,CHANGELOG.md,package.json,package-lock.json';
 // A few seconds: one failing sample is visible, then the loop ends if the gate is still not PASS.
 const WATCH_BOUND_MS = 6000;
 const WATCH_INTERVAL_MS = 1000;
@@ -149,6 +149,39 @@ function freshId(text) {
   return id;
 }
 
+/** npm's placeholder test script from `npm init`: it always exits 1. */
+const NPM_PLACEHOLDER_TEST = /no test specified/;
+
+/**
+ * Fit a scaffolded task to this repository. Suite: `npm test` when package.json has a real test script, else
+ * `node --test`. Pushed: the remote's default branch (origin/HEAD, else main, else master); with no remote at
+ * all there is nowhere to push, so the task is done when it verifies.
+ */
+function fitToRepo(root, spec) {
+  let script = null;
+  try { script = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts?.test ?? null; } catch { script = null; }
+  const realTests = typeof script === 'string' && script.trim() && !NPM_PLACEHOLDER_TEST.test(script);
+  for (const a of spec.criteria) {
+    if (a.verifier?.type === 'command' && a.verifier.cmd === 'npm test' && !realTests) a.verifier.cmd = 'node --test';
+  }
+  const remotes = git(['remote'], root).out.split('\n').map((r) => r.trim()).filter(Boolean);
+  if (!remotes.length) {
+    spec.criteria = spec.criteria.filter((a) => a.verifier?.type !== 'pushed');
+    return spec;
+  }
+  const remote = remotes.includes('origin') ? 'origin' : remotes[0];
+  const head = git(['symbolic-ref', '--quiet', '--short', `refs/remotes/${remote}/HEAD`], root);
+  const has = (b) => git(['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}/${b}`], root).ok;
+  const branch = head.ok && head.out.startsWith(`${remote}/`) ? head.out.slice(remote.length + 1) : has('main') ? 'main' : has('master') ? 'master' : null;
+  for (const a of spec.criteria) {
+    if (a.verifier?.type !== 'pushed') continue;
+    if (remote !== 'origin') a.verifier.remote = remote;
+    if (branch && branch !== 'main') a.verifier.branch = branch;
+    if (branch) a.statement = `Committed and pushed to ${branch}`;
+  }
+  return spec;
+}
+
 /** Scaffold a task from plain words and write the proposal bytes. The contract file stays as it is. */
 export function task(root, words) {
   const title = String(words || '').trim();
@@ -158,7 +191,7 @@ export function task(root, words) {
   const before = fs.readFileSync(file, 'utf8');
   let proposal;
   try {
-    const spec = C.scaffoldTask({ title, scope: TASK_SCOPE, kind: 'feature', id: freshId(before) });
+    const spec = fitToRepo(root, C.scaffoldTask({ title, scope: TASK_SCOPE, kind: 'feature', id: freshId(before) }));
     proposal = C.appendTaskText(before, [spec]);
   } catch (e) {
     throw refuse(e.message, 'proofline task "<plain words>"');

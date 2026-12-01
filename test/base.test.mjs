@@ -91,7 +91,9 @@ test('next pins the base and the brief names it for other clones', () => {
   const r = repo();
   addTask(r, { id: 'T', title: 't', criteria: [{ verifier: { type: 'scope' } }] });
   const n = P.taskNext(r);
-  const start = sh(r, 'rev-parse', 'origin/main');
+  // The uncommitted contract edit is Proofline setup: next commits it as "Add Proofline" on top of origin/main and starts past it.
+  const start = sh(r, 'rev-parse', 'HEAD');
+  assert.equal(sh(r, 'rev-parse', 'HEAD^'), sh(r, 'rev-parse', 'origin/main'));
   assert.equal(n.base, start);
   assert.ok(n.brief.includes(`--base ${start}`) && n.brief.includes(`Proofline-Base: ${start}`), n.brief.slice(-400));
   assert.equal(P.E.verifyTask(r, 'T').base_source, 'pinned at start');
