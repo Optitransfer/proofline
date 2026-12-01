@@ -27,7 +27,7 @@ Current package version: **`0.2.0`**. Proofline requires **Node.js 22 or newer**
 - Opt-in `--isolated` execution for `verify`, `gate`, and `receipt` when the contract supplies a supported pinned image and a container runtime is available.
 - A root GitHub Action for a one-step consumer pull-request check, plus a repository self-gate workflow that re-runs the configured CI gate and uploads `.proofline/reports/`.
 
-There is no hosted service in the current implementation. A hosted GitHub App is future direction, not a current capability; see [Product direction](#product-direction). The root Action is not published on GitHub Marketplace.
+There is no hosted service in the current implementation. A hosted GitHub App is future direction, not a current capability; see [Product direction](#product-direction). The root Action has a `v0.2.0` GitHub release but is not yet published on GitHub Marketplace.
 
 ## Golden path
 
