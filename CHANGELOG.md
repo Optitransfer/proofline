@@ -4,6 +4,8 @@ All notable project changes are recorded here. Dates use ISO 8601 (`YYYY-MM-DD`)
 
 ## Unreleased
 
+- An empty diff never passes (#17): with scope or red-green checks and nothing changed since the base, `verify` and `gate` decide BLOCKED with the reason instead of PASS; `--base EMPTY` gates a root commit as a whole.
+- Hooks resolve Proofline when they run (#20): the repository's own install first, then the one recorded at `init`, and they fail closed with the install command when neither exists; `init` warns when the hooks directory is shared by worktrees.
 - New-user path: `setup` ignores `node_modules/` in Node projects; `next` commits Proofline's setup files as "Add Proofline" before pinning a task's base, pins a resolved commit in a repository's first commit, and starts past that commit on a feature branch; the pre-push hook treats commits at or under the active task's base as base, not task work.
 - `task` fits the repository: `node --test` when `npm test` is npm's placeholder, a push to the remote's default branch, no push criterion without a remote, and `package-lock.json` in scope.
 - The `pushed` check says when HEAD is pushed to another branch and needs merging.
