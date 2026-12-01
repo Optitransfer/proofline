@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and workflow discussions
+    url: https://github.com/Optitransfer/proofline/discussions
+    about: Ask about setup, acceptance criteria, receipts, or the planned hosted service.
+  - name: Security reports
+    url: https://github.com/Optitransfer/proofline/security
+    about: Use private vulnerability reporting for security-sensitive issues; do not open a public exploit report.
