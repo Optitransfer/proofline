@@ -1,12 +1,13 @@
 {
   "task": "PL-DIST-01",
-  "marketplaceAgreement": false,
+  "marketplaceAgreement": true,
   "taggedRelease": "v0.2.0",
   "releaseCommit": "073d7f6eed6bdebe5659795d005e5ff1f357ba23",
-  "releaseUrl": "https://github.com/Optitransfer/proofline/releases/tag/v0.2.0",
-  "twoFactorAuth": false,
-  "publication": "github-release-created-marketplace-and-npm-pending",
+  "releaseUrl": "https://github.com/marketplace/actions/proofline-acceptance-gate",
+  "twoFactorAuth": true,
+  "publication": "published",
   "npmVersion": "0.2.0",
-  "npmStatus": "pending-owner-authentication",
-  "mcpRegistryStatus": "metadata-prepared-not-submitted"
+  "npmStatus": "published-latest",
+  "mcpRegistryStatus": "metadata-prepared-not-submitted",
+  "githubRelease": "https://github.com/Optitransfer/proofline/releases/tag/v0.2.0"
 }
