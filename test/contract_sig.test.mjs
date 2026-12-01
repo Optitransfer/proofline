@@ -99,3 +99,37 @@ test('a pinned contract is refused until the owner signature matches, and the pu
     assert.equal(fs.readFileSync(path.join(box.ak, 'canary'), 'utf8'), 'do-not-read');
   }
 });
+
+test('a valid owner signature approves a contract change without a local approval marker', () => {
+  const box = agentEnv();
+  const root = repo();
+  try {
+    const init = spawnSync('agentkey', ['init', 'owner'], { encoding: 'utf8', env: box.env });
+    assert.equal(init.status, 0, init.stderr);
+    const c = P.C.skeleton('signed-change');
+    c.tasks.push(P.C.makeTask({
+      id: 'T-01', title: 'original title',
+      criteria: [{ statement: 'true', verifier: { type: 'command', cmd: 'true' } }],
+    }));
+    P.C.save(root, c);
+    fs.mkdirSync(path.join(root, 'guard'));
+    fs.writeFileSync(path.join(root, 'guard', 'owner.pub'), pub(box.env));
+    commitBeforeBase(root);
+
+    c.tasks[0].title = 'owner approved title';
+    P.C.save(root, c);
+    const signed = run(root, ['contract', 'sign'], box.env);
+    assert.equal(signed.status, 0, signed.stderr);
+    assert.equal(P.E.unapprovedContractChange(root), null);
+    const gate = P.E.verifyTask(root, 'T-01', { base: 'HEAD' });
+    assert.equal(gate.decision, 'PASS', gate.blocked.join('; '));
+    assert.equal(gate.contract_change, 'approved');
+    assert.equal(gate.marker, 'guard/owner.pub');
+
+    c.tasks[0].title = 'altered without the owner';
+    P.C.save(root, c);
+    assert.match(P.E.unapprovedContractChange(root), /contract .*changed|contract weakened/);
+  } finally {
+    fs.chmodSync(box.ak, 0o700);
+  }
+});

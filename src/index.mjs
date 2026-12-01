@@ -7,7 +7,7 @@ import * as E from './engine.mjs';
 import { record, readLog, verifyChain } from './evidence.mjs';
 import { scanForbidden } from './forbidden.mjs';
 import { spawnSync } from 'node:child_process';
-import { git, readJson, approvalMarker } from './util.mjs';
+import { git, readJson, approvalMarker, run, tail } from './util.mjs';
 import { resolveBase } from './checks.mjs';
 
 export { C, E };
@@ -231,11 +231,13 @@ function commitsOnPushLine(root, line, pushUrl) {
   const listed = git(['rev-list', ...range], root);
   if (!listed.ok) return [];
   const all = listed.out ? listed.out.split('\n').filter(Boolean) : [];
+  const uncertainHistory = (commits) => Object.assign(commits, { uncertainHistory: true });
   const server = serverDefaultHead(root, pushUrl);
-  if (!server.ok || !server.sha) return all;
-  if (!git(['cat-file', '-e', `${server.sha}^{commit}`], root).ok) return all;
+  if (!server.ok) return uncertainHistory(all);
+  if (!server.sha) return all;
+  if (!git(['cat-file', '-e', `${server.sha}^{commit}`], root).ok) return uncertainHistory(all);
   const filtered = git(['rev-list', ...range, '--not', server.sha], root);
-  if (!filtered.ok) return all;
+  if (!filtered.ok) return uncertainHistory(all);
   return filtered.out ? filtered.out.split('\n').filter(Boolean) : [];
 }
 
@@ -337,6 +339,24 @@ function withoutGitEnv(fn) {
   }
 }
 
+const GATE_BOOTSTRAP_TIMEOUT_S = 300;
+const GATE_BOOTSTRAP_CMD = 'npm ci --ignore-scripts --no-audit --no-fund';
+
+/** Install locked dependencies in the disposable gate worktree, never in the pushing checkout. */
+function bootstrapGateDependencies(root) {
+  if (!fs.existsSync(path.join(root, 'package.json'))) return null;
+  if (!['package-lock.json', 'npm-shrinkwrap.json'].some((f) => fs.existsSync(path.join(root, f)))) return null;
+  let pkg;
+  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); }
+  catch (e) { return { ok: false, msg: `dependency bootstrap could not read package.json: ${e.message}` }; }
+  const needed = ['dependencies', 'devDependencies'].some((k) => pkg[k] && typeof pkg[k] === 'object' && Object.keys(pkg[k]).length > 0);
+  if (!needed) return null;
+  const r = run(GATE_BOOTSTRAP_CMD, { cwd: root, timeoutS: GATE_BOOTSTRAP_TIMEOUT_S });
+  if (r.exit === 0 && !r.timedOut) return { ok: true };
+  const output = tail((r.stderr || '') + (r.stdout ? `\n${r.stdout}` : ''), 1200).trim();
+  return { ok: false, msg: `dependency bootstrap failed: ${GATE_BOOTSTRAP_CMD} ${r.timedOut ? `timed out after ${GATE_BOOTSTRAP_TIMEOUT_S}s` : `exited ${r.exit}`}${output ? `\n${output}` : ''}` };
+}
+
 /**
  * Gate `id` at `sha` in a temporary worktree. The base is the most recent start pin in `root`,
  * otherwise the parent of `sha`. The refusal names that base. Stale evidence in `root` is not copied.
@@ -360,10 +380,13 @@ function gateAtCommit(root, sha, id) {
       for (const f of ['proofline.json']) {
         if (!fs.existsSync(path.join(wt, f)) && fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(wt, f));
       }
+      const bootstrap = bootstrapGateDependencies(wt);
+      if (bootstrap && !bootstrap.ok) return { ok: false, msg: `${id} at ${sha}: ${bootstrap.msg}\nbase ${baseRef}` };
       let g;
       try { g = E.gate(wt, id, { skipTypes: ['pushed'], base: baseRef }); }
       catch (e) { return { ok: false, msg: `${id} at ${sha}: ${e.message}\nbase ${baseRef}` }; }
       const used = g.base || baseRef;
+      if (g.head !== sha) return { ok: false, msg: `${id} at ${sha}: final evidence head ${g.head || 'unknown'} does not match requested SHA ${sha}\nbase ${used}` };
       if (g.decision !== 'PASS') return { ok: false, msg: `${id} at ${sha}: ${g.decision}\nbase ${used}\n${g.corrective_prompt}` };
       return { ok: true, msg: `gated ${id} at ${sha}\nbase ${used}` };
     } finally {
@@ -396,17 +419,23 @@ export function hookPrePush(root, { lines, pushUrl } = {}) {
   const haveLines = Array.isArray(lines) && lines.some((l) => l.trim());
   if (haveLines) {
     const known = new Set(c.tasks.map((t) => t.id));
-    const commits = [...new Set(lines.flatMap((l) => commitsOnPushLine(root, l, pushUrl)))];
+    const lists = lines.map((l) => commitsOnPushLine(root, l, pushUrl));
+    const commits = [...new Set(lists.flat())];
+    const uncertainHistory = new Set(lists.filter((l) => l.uncertainHistory).flat());
     if (commits.length) {
       const active = activeTask(root);
       const activeLive = active && !landedWhy(root, active) ? active : null;
       const jobs = [];
+      const unlabeled = [];
       for (const sha of commits) {
         const body = git(['log', '-1', '--format=%B', sha], root).out || '';
         const id = taskFromMessage(body, known);
         if (id) jobs.push({ sha, id });
         else if (activeLive) jobs.push({ sha, id: activeLive });
+        else unlabeled.push(sha);
       }
+      const unlabeledInPush = unlabeled.filter((sha) => !uncertainHistory.has(sha));
+      if (jobs.length && unlabeledInPush.length) return { ok: false, msg: join(note, `${unlabeledInPush.length} unlabeled commit${unlabeledInPush.length === 1 ? '' : 's'} cannot be gated: no active task, while other commits name a task.\nNext step: proofline next`) };
       if (!jobs.length) {
         const started = readLog(root).some((e) => e.type === 'task_started');
         if (!started) return { ok: true, msg: join(note, 'No task has a start record. Next step: proofline next') };

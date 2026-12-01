@@ -23,22 +23,39 @@ export function resolveBase(root, ref) {
   return r.ok ? r.out : null;
 }
 
-/** Changed files between base and the working tree (tracked + untracked). */
+function requiredGit(r, label) {
+  if (!r.ok) throw new Error(`${label} failed${r.err ? `: ${r.err}` : ''}`);
+  return r;
+}
+
+function nulPaths(raw, label) {
+  const fields = raw.split('\0');
+  if (fields.at(-1) === '') fields.pop();
+  if (fields.some((f) => !f)) throw new Error(`${label} failed: malformed or truncated NUL-delimited output`);
+  return fields;
+}
+
+/** Changed files between base and the working tree (tracked + untracked). Renames and copies retain both paths. */
 export function changedFiles(root, base) {
   const out = new Map();
-  const d = git(['diff', '--name-status', '-M', base, '--'], root);
-  for (const l of d.out.split('\n').filter(Boolean)) {
-    const [st, a, b] = l.split('\t');
-    out.set(b || a, st[0]);
+  const d = requiredGit(git(['diff', '--name-status', '-M', '-C', '--find-copies-harder', '-z', base, '--'], root), 'git diff --name-status');
+  const fields = nulPaths(d.raw, 'git diff --name-status');
+  for (let i = 0; i < fields.length;) {
+    const st = fields[i++];
+    const count = /^[RC]/.test(st) ? 2 : 1;
+    if (i + count > fields.length) throw new Error('git diff --name-status failed: truncated rename/copy record');
+    const paths = fields.slice(i, i + count); i += count;
+    for (const f of paths) out.set(f, st[0]);
   }
-  for (const f of git(['ls-files', '--others', '--exclude-standard'], root).out.split('\n').filter(Boolean)) out.set(f, 'A');
+  const untracked = requiredGit(git(['ls-files', '--others', '--exclude-standard', '-z'], root), 'git ls-files');
+  for (const f of nulPaths(untracked.raw, 'git ls-files')) out.set(f, 'A');
   for (const f of [...out.keys()]) if (f.startsWith('.proofline/')) out.delete(f);
   return out;
 }
 
 /** Parse a unified diff (-U0) into per-file hunks of added/removed lines. */
 export function diffHunks(root, base) {
-  const d = git(['diff', '-U0', base, '--'], root).out;
+  const d = requiredGit(git(['diff', '-U0', base, '--'], root), 'git diff -U0').raw;
   const files = [];
   let cur = null, hunk = null;
   for (const l of d.split('\n')) {
@@ -50,7 +67,8 @@ export function diffHunks(root, base) {
     if (l[0] === '+') hunk.add.push(l.slice(1)); else if (l[0] === '-') hunk.del.push(l.slice(1));
   }
   // untracked files count as fully added
-  for (const f of git(['ls-files', '--others', '--exclude-standard'], root).out.split('\n').filter(Boolean)) {
+  const untracked = requiredGit(git(['ls-files', '--others', '--exclude-standard', '-z'], root), 'git ls-files');
+  for (const f of nulPaths(untracked.raw, 'git ls-files')) {
     if (f.startsWith('.proofline/')) continue;
     let txt = ''; try { txt = fs.readFileSync(path.join(root, f), 'utf8'); } catch {}
     files.push({ file: f, hunks: [{ add: txt.split('\n'), del: [] }] });
@@ -107,6 +125,7 @@ export const verifiers = {
     const expect = v.expect_exit ?? 0;
     let r = runCounted(v.cmd, ctx.root, v, ctx);
     const first = ev(r), firstExit = r.exit;
+    if (r.timedOut) return { status: 'fail', detail: `command timed out after ${v.timeout_s || 900}s; a timeout is never a pass, including when expect_exit is 124`, evidence: first };
     if (r.exit === 127) return { status: 'error', detail: `command not found: ${v.cmd}`, evidence: first };
     const tooMany = (r2) => {
       const c = r2.counts; const p = [];
@@ -120,6 +139,7 @@ export const verifiers = {
     // Both runs keep their failing names: on a flaky result the first run's list is the tests that flapped.
     for (let i = 0; i < (ctx.flakyReruns ?? 1); i++) {
       r = runCounted(v.cmd, ctx.root, v, ctx);
+      if (r.timedOut) return { status: 'fail', detail: `command timed out on re-run ${i + 1}; a timeout is never a pass`, evidence: { first, rerun: ev(r) } };
       if (r.exit === expect && !tooMany(r).length) return { status: 'flaky', detail: `failed (exit ${firstExit}${named(first) ? `; ${named(first)}` : ''}) then passed on re-run ${i + 1}: flaky, not a pass. Root-cause the non-determinism.`, evidence: { first, rerun: ev(r) } };
     }
     const rerun = ev(r), n = named(rerun.failing.length ? rerun : first);
@@ -150,11 +170,13 @@ export const verifiers = {
         fs.mkdirSync(path.dirname(path.join(wt, f)), { recursive: true });
         fs.copyFileSync(path.join(ctx.root, f), path.join(wt, f));
       }
-      if (v.setup) run(v.setup, { cwd: wt, timeoutS: 900 });
+      const setup = v.setup ? run(v.setup, { cwd: wt, timeoutS: 900 }) : null;
+      if (setup && (setup.timedOut || setup.exit !== 0)) return { status: 'error', detail: `base setup ${setup.timedOut ? 'timed out' : `failed (exit ${setup.exit})`}; red-green is inconclusive`, evidence: { base: ctx.base, setup: ev(setup) } };
       const cmd = sub(v.cmd, { test: v.test_file, name: v.test_name || '' });
       const red = runCounted(cmd, wt, v, ctx);
       const green = runCounted(cmd, ctx.root, v, ctx);
-      const evd = { base: ctx.base, red: ev(red), green: ev(green) };
+      const evd = { base: ctx.base, ...(setup ? { setup: ev(setup) } : {}), red: ev(red), green: ev(green) };
+      if (red.timedOut) return { status: 'error', detail: 'base test command timed out; red-green is inconclusive', evidence: evd };
       if (red.exit === 127 || green.exit === 127) return { status: 'error', detail: 'test command not found', evidence: evd };
       if (red.exit === 0) return { status: 'fail', detail: `test PASSES on base ${ctx.base.slice(0, 8)} without the change: it does not prove the change (tests how, not what?)`, evidence: evd };
       if (green.exit !== 0) return { status: 'fail', detail: `test fails on the current tree (exit ${green.exit})`, evidence: evd };
@@ -183,11 +205,12 @@ export const verifiers = {
     })();
     const on = `load ${machine.load1.toFixed(2)} / ${machine.cpus} CPUs, node ${machine.node || 'not found'}`;
     if (!r) return { status: 'blocked', detail: `machine busy: load ${machine.load1.toFixed(2)} over ${machine.cpus} CPUs = ${machine.load_per_cpu.toFixed(2)} per CPU > max_load_per_cpu ${max}; the bench was not run. Re-run when the machine is idle.`, evidence: { cmd: v.cmd, machine } };
+    const e = { cmd: v.cmd, exit: r.exit, ms: r.ms, timedOut: r.timedOut, machine, out_tail: tail(r.stdout + r.stderr, 800) };
+    if (r.exit === 127) return { status: 'error', detail: `bench command not found: ${v.cmd} (is the bench rig committed in the repo?)`, evidence: e };
+    if (r.exit !== 0) return { status: 'error', detail: `bench command failed (exit ${r.exit}${r.timedOut ? ', timed out' : ''}); its metric output is not evidence`, evidence: e };
     let data;
     if (v.output_file) { try { data = JSON.parse(fs.readFileSync(path.resolve(ctx.root, sub(v.output_file, process.env)), 'utf8')); } catch {} }
     else data = lastJson(r.stdout);
-    const e = { cmd: v.cmd, exit: r.exit, ms: r.ms, machine, out_tail: tail(r.stdout + r.stderr, 800) };
-    if (r.exit === 127) return { status: 'error', detail: `bench command not found: ${v.cmd} (is the bench rig committed in the repo?)`, evidence: e };
     if (data === undefined) return { status: 'error', detail: `no JSON output from bench (exit ${r.exit})`, evidence: e };
     const val = pick(data, v.key);
     e.key = v.key; e.measured = val; e.threshold = `${v.op} ${v.value}`;

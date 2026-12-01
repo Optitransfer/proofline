@@ -161,7 +161,7 @@ export function receiptZeroConfig(root, { base } = {}) {
     });
   }
   if (!ran.some((s) => s.ran)) {
-    return { level: 'L0', exitCode: 0, reason: 'nothing ran', suites: ran, changed, findings };
+    return { level: 'L0', exitCode: 2, reason: 'nothing ran', suites: ran, changed, findings };
   }
   return {
     level: 'L1',

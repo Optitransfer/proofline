@@ -10,6 +10,7 @@ import { attachMemory, probeDigest, receiptNote, writeReceiptNote } from './vaul
 import { git, sha256, writeJson } from './util.mjs';
 import { COVERAGE_LIMITS } from './isolate.mjs';
 import { receiptPredicateProblem } from './verify-receipt.mjs';
+import { verifyContractSignature } from './signature.mjs';
 
 export const PREDICATE_TYPE = 'https://proofline.dev/receipt/v1';
 const STATEMENT_TYPE = 'https://in-toto.io/Statement/v1';
@@ -52,6 +53,34 @@ function changedPaths(root) {
 function treeAt(root, ref) {
   const r = git(['rev-parse', '--verify', '--quiet', `${ref}^{tree}`], root);
   return r.ok ? r.out : null;
+}
+
+function revisionState(root) {
+  const commit = git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], root);
+  const tree = commit.ok ? treeAt(root, 'HEAD') : null;
+  const diff = git(['diff', '--binary', 'HEAD', '--', '.', ':(exclude).proofline'], root);
+  const untracked = git(['ls-files', '--others', '--exclude-standard'], root);
+  const untrackedHashes = (untracked.ok ? untracked.out.split('\n').filter(Boolean) : [])
+    .filter((file) => !file.startsWith('.proofline/'))
+    .map((file) => {
+      const full = path.join(root, file);
+      try {
+        const stat = fs.lstatSync(full);
+        return [file, sha256(stat.isSymbolicLink() ? fs.readlinkSync(full) : fs.readFileSync(full))];
+      } catch (e) { return [file, `unreadable: ${e.message}`]; }
+    });
+  return {
+    commit: commit.ok ? commit.out : null,
+    tree,
+    dirty: changedPaths(root),
+    fingerprint: sha256(JSON.stringify({ commit: commit.out, tree, diff: diff.out, untracked: untrackedHashes })),
+  };
+}
+
+function refuseDrift(before, after, when) {
+  if (before.commit !== after.commit || before.tree !== after.tree || before.fingerprint !== after.fingerprint) {
+    throw new Error(`repository changed ${when}: HEAD, tree, or worktree drift; refusing receipt`);
+  }
 }
 
 function makeAttempts(results) {
@@ -195,17 +224,22 @@ async function legacyReceipt(root, a) {
 
 /** Build a contract-bound DSSE receipt, or retain zero-config inference when no task is supplied. */
 export async function buildReceipt(root, a = {}) {
+  const signature = verifyContractSignature(root);
+  if (signature.armed && !signature.ok) throw new Error(`contract not owner-signed: ${signature.detail}`);
   if (typeof a.task !== 'string' || !a.task.trim()) return legacyReceipt(root, a);
 
   const contract = C.load(root);
   const task = contract.tasks.find((t) => t.id === a.task);
   if (!task) throw new Error(`unknown task ${a.task}`);
-  const headCommit = git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], root);
-  const headTree = headCommit.ok ? treeAt(root, 'HEAD') : null;
-  if (!headCommit.ok || !headTree) throw new Error('receipt needs a committed HEAD and Git tree');
+  const initial = revisionState(root);
+  if (!initial.commit || !initial.tree) throw new Error('receipt needs a committed HEAD and Git tree');
+  const headCommit = { out: initial.commit };
+  const headTree = initial.tree;
 
   const started = new Date().toISOString();
   const verification = verifyTask(root, task.id, { base: a.base, claims: a.claims, fresh: true, isolated: a.isolated === true });
+  const verified = revisionState(root);
+  refuseDrift(initial, verified, 'during receipt verification');
   const baseCommit = verification.base;
   const base = { commit: baseCommit || null, tree: baseCommit ? treeAt(root, baseCommit) : null };
   const repository = repositoryInfo(root, a);
@@ -218,7 +252,7 @@ export async function buildReceipt(root, a = {}) {
     root, contract: { ...contract, package: JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) },
     task, verification, head: { gitCommit: headCommit.out, gitTree: headTree, ref: headCommit.out }, base, repository, started, role,
   });
-  const dirty = changedPaths(root);
+  const dirty = verified.dirty;
   let reason = null;
   let signingKey = null;
   if (dirty.length) reason = `worktree is not clean: ${dirty.join(', ')}`;
@@ -255,6 +289,7 @@ export async function buildReceipt(root, a = {}) {
   let envelope;
   if (signed) {
     const agentkey = await import('@optitransfer/agentkey');
+    refuseDrift(verified, revisionState(root), 'before receipt signing');
     envelope = agentkey.signDSSE(PAYLOAD_TYPE, payload, signingKey);
   } else {
     envelope = { payloadType: PAYLOAD_TYPE, payload: payload.toString('base64'), signatures: [] };

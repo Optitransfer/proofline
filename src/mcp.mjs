@@ -3,6 +3,7 @@ import readline from 'node:readline';
 import * as P from './index.mjs';
 import { verifyReceipt } from './verify-receipt.mjs';
 import { buildReceipt } from './receipt.mjs';
+import { verifyContractSignature } from './signature.mjs';
 
 const BASE = { type: 'string', description: 'The revision the task started from. Needed in a fresh clone unless task_next pinned it or HEAD carries a Proofline-Base: trailer.' };
 const FRESH = { type: 'boolean', description: 'Run every check again, ignoring results reused under defaults.reuse_results.' };
@@ -15,7 +16,7 @@ const TOOLS = [
   { name: 'gate', description: 'Release decision PASS/FAIL/BLOCKED with Markdown+JSON evidence report.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, claims: { type: 'string' }, base: BASE, fresh: FRESH }, required: ['task'] } },
   { name: 'report', description: 'Latest gate report for a task (Markdown).', inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'] } },
   { name: 'status', description: 'Task and phase status, evidence-chain integrity.', inputSchema: { type: 'object', properties: { owner: OWNER } } },
-  { name: 'receipt', description: 'Build a signed contract receipt for task when task is supplied; without task, retain zero-config inference. Returns the same JSON the CLI prints with --json.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, base: { type: 'string', description: 'The revision the task started from.' }, role: { type: 'string' }, out: { type: 'string' }, vault: { type: 'boolean', description: 'Attach a hivevault digest and write the note when the daemon answers.' } } } },
+  { name: 'receipt', description: 'Build a signed contract receipt for task when task is supplied; without task, retain zero-config inference. Returns the same JSON the CLI prints with --json. Output always uses the default receipt path.', inputSchema: { type: 'object', properties: { task: { type: 'string' }, base: { type: 'string', description: 'The revision the task started from.' }, role: { type: 'string' }, vault: { type: 'boolean', description: 'Attach a hivevault digest and write the note when the daemon answers.' } } } },
   { name: 'verify_receipt', description: 'Check a DSSE receipt envelope offline. Returns the same JSON verify-receipt prints with --json.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, recompute: { type: 'boolean' }, base: BASE }, required: ['path'] } },
 ];
 
@@ -33,13 +34,19 @@ export function handle(root, msg) {
       let r;
       switch (params.name) {
         case 'contract_create': r = P.contractCreate(root, a.task); break;
-        case 'task_next': r = P.taskNext(root, { owner: a.owner }); break;
+        case 'task_next': {
+          const signature = verifyContractSignature(root);
+          if (signature.armed && !signature.ok) throw new Error(`contract not owner-signed\n${signature.detail}`);
+          r = P.taskNext(root, { owner: a.owner });
+          break;
+        }
         case 'evidence_record': r = P.evidenceRecord(root, a.type, a.data || {}); break;
         case 'verify': { const g = P.E.verifyTask(root, a.task, { claims: a.claims, base: a.base, fresh: a.fresh === true }); r = { ...g, corrective_prompt: P.E.steer(g, P.C.load(root)) }; break; }
         case 'gate': r = P.E.gate(root, a.task, { claims: a.claims, base: a.base, fresh: a.fresh === true }); break;
         case 'report': r = P.report(root, a.task); break;
         case 'status': r = P.status(root, { owner: a.owner }); break;
         case 'receipt':
+          if (Object.hasOwn(a, 'out')) throw new Error('receipt out is not available over MCP; the default receipt path is used');
           return buildReceipt(root, a).then((got) => ok({ content: [{ type: 'text', text: JSON.stringify(got, null, 2) }], isError: false })).catch((e) => ok({ content: [{ type: 'text', text: `error: ${e.message}` }], isError: true }));
         case 'verify_receipt':
           return verifyReceipt(a.path, { root, recompute: a.recompute === true, base: a.base }).then((got) => ok({ content: [{ type: 'text', text: JSON.stringify(got, null, 2) }], isError: false })).catch((e) => ok({ content: [{ type: 'text', text: `error: ${e.message}` }], isError: true }));
