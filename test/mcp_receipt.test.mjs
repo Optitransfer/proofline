@@ -89,7 +89,7 @@ test('receipt and verify_receipt are listed and answer over stdio', async () => 
   ]);
   assert.equal(replies.length, 4);
   const names = replies[1].result.tools.map((tool) => tool.name).sort();
-  assert.deepEqual(names, ['contract_create', 'evidence_record', 'gate', 'receipt', 'report', 'status', 'task_next', 'verify', 'verify_receipt']);
+  assert.deepEqual(names, ['contract_create', 'contract_propose', 'evidence_record', 'gate', 'plan_brief', 'receipt', 'report', 'status', 'task_next', 'verify', 'verify_receipt']);
   const receipt = JSON.parse(replies[2].result.content[0].text);
   assert.deepEqual(receipt, receiptZeroConfig(r, { base }));
   assert.equal(receipt.level, 'L1');

@@ -63,7 +63,7 @@ test('MCP server: initialize, tools/list, task_next and verify over stdio', asyn
   const res = out.trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(res.length, 4);
   assert.equal(res[0].result.serverInfo.name, 'proofline');
-  assert.deepEqual(res[1].result.tools.map((t) => t.name).sort(), ['contract_create', 'evidence_record', 'gate', 'receipt', 'report', 'status', 'task_next', 'verify', 'verify_receipt']);
+  assert.deepEqual(res[1].result.tools.map((t) => t.name).sort(), ['contract_create', 'contract_propose', 'evidence_record', 'gate', 'plan_brief', 'receipt', 'report', 'status', 'task_next', 'verify', 'verify_receipt']);
   assert.match(res[2].result.content[0].text, /# TASK A/);
   assert.match(res[3].result.content[0].text, /DECISION: PASS/);
 });

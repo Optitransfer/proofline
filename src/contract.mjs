@@ -290,7 +290,7 @@ export function contractFieldChanges(base, cur) {
 export function loadFile(f) { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 
 /** End index of the JSON array named `key`, so an append can keep every byte before it. */
-function arrayEnd(text, key) {
+export function arrayEnd(text, key) {
   const marker = `"${key}"`;
   const at = text.indexOf(marker);
   if (at < 0) return null;
@@ -317,7 +317,7 @@ function arrayEnd(text, key) {
   return null;
 }
 
-function insertValues(text, key, values) {
+export function insertValues(text, key, values) {
   if (!values.length) return text;
   const end = arrayEnd(text, key);
   if (end == null) throw new Error(`no ${key} array`);

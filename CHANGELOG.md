@@ -7,6 +7,7 @@ All notable project changes are recorded here. Dates use ISO 8601 (`YYYY-MM-DD`)
 - New-user path: `setup` ignores `node_modules/` in Node projects; `next` commits Proofline's setup files as "Add Proofline" before pinning a task's base, pins a resolved commit in a repository's first commit, and starts past that commit on a feature branch; the pre-push hook treats commits at or under the active task's base as base, not task work.
 - `task` fits the repository: `node --test` when `npm test` is npm's placeholder, a push to the remote's default branch, no push criterion without a remote, and `package-lock.json` in scope.
 - The `pushed` check says when HEAD is pushed to another branch and needs merging.
+- Planning and handoff: `plan --by human <scope.json>` (a scope file becomes a proposal), `plan --by agent "<words>"` (the agent's planning brief), MCP `plan_brief` and `contract_propose`; in both the owner reviews and signs, and `handoff` is BLOCKED until the signature verifies. `setup --agent claude-code` also writes `.mcp.json` and `AGENTS.md` when absent. README opens with "How it is used"; AGENTS.md has a Planning section.
 
 ## 0.2.0 (2026-12-01)
 

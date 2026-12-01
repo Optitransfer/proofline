@@ -44,6 +44,9 @@ const claims = () => flags['claims-file'] ? fs.readFileSync(flags['claims-file']
 const HELP = `proofline: independent V&V and delivery controller
   setup [--agent claude-code|none]      init, hooks, the owner key, approvals at .proofline/approvals
   task "<plain words>"                  write a proposal from those words and print its hash
+  plan --by human <scope.json>          decompose a scope file into a proposal; the owner approves and signs
+  plan --by agent "<plain words>"       write the agent's planning brief (.proofline/plan-brief.md): plan, propose, stop
+  handoff                               BLOCKED until the contract is owner-signed; then the agent's kickoff
   contract approve [<hash>]             show the diff; on y write the marker and apply the bytes
   contract sign                          write proofline.json.sig with the owner key
   contract verify-sig                    check the owner signature
@@ -93,6 +96,8 @@ const GLOBAL_FLAGS = ['json', 'root'];
 const ACCEPTED_FLAGS = {
   setup: ['agent'],
   task: [],
+  plan: ['by'],
+  handoff: [],
   init: ['approvals', 'no-hooks'],
   'contract create': ['from', 'id', 'title', 'phase', 'owner', 'description', 'depends', 'scope'],
   'contract merge': ['owners'],
@@ -148,6 +153,19 @@ try {
     }
     case 'task': {
       process.stdout.write(G.task(root, pos.slice(1).join(' ')));
+      break;
+    }
+    case 'plan': {
+      const by = flags.by;
+      if (by === 'human') { const r = G.planHuman(root, pos[1]); print(r, r.text.trimEnd()); }
+      else if (by === 'agent') { const r = G.planBrief(root, pos.slice(1).join(' ')); print(r, r.brief.trimEnd()); }
+      else throw new Error('plan needs --by human <scope.json> or --by agent "<plain words>"');
+      break;
+    }
+    case 'handoff': {
+      const r = G.handoff(root);
+      print(r, r.text.trimEnd());
+      if (!r.ok) process.exitCode = 2;
       break;
     }
     case 'init': {

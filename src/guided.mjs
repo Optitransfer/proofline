@@ -8,6 +8,8 @@ import * as E from './engine.mjs';
 import { connectClaudeCode } from './hook-stop.mjs';
 import { init, installHooks, approvalsDir, activeTask } from './index.mjs';
 import { git, sha256 } from './util.mjs';
+import * as D from './decompose.mjs';
+import { verifyContractSignature } from './signature.mjs';
 
 const TASK_SCOPE = 'src/**,bin/**,test/**,docs/**,README.md,CHANGELOG.md,package.json,package-lock.json';
 // A few seconds: one failing sample is visible, then the loop ends if the gate is still not PASS.
@@ -137,8 +139,20 @@ export function setup(root, { agent = 'none', env = process.env } = {}) {
   if (agent === 'claude-code') {
     const connected = connectClaudeCode();
     if (!connected.ok) throw refuse(connected.reason, 'proofline setup --agent claude-code');
+    connectAgentFiles(root);
   }
-  return `${approvals}\nhooks installed\nproofline task\n`;
+  // With an agent connected, the next step is planning; without one, a single task in plain words.
+  return `${approvals}\nhooks installed\n${agent === 'claude-code' ? 'proofline plan --by agent "<what to build>"' : 'proofline task'}\n`;
+}
+
+const PACKAGE_AGENTS = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'AGENTS.md');
+
+/** The project's .mcp.json registers the Proofline MCP server, and AGENTS.md holds the agent's loop. Existing files are left as they are. */
+function connectAgentFiles(root) {
+  const mcp = path.join(root, '.mcp.json');
+  if (!fs.existsSync(mcp)) fs.writeFileSync(mcp, JSON.stringify({ mcpServers: { proofline: { command: 'npx', args: ['proofline', 'mcp'] } } }, null, 2) + '\n');
+  const agents = path.join(root, 'AGENTS.md');
+  if (!fs.existsSync(agents) && fs.existsSync(PACKAGE_AGENTS)) fs.copyFileSync(PACKAGE_AGENTS, agents);
 }
 
 function freshId(text) {
@@ -198,11 +212,113 @@ export function task(root, words) {
   }
   const problems = C.validate(JSON.parse(proposal));
   if (problems.length) throw refuse(`proposal is not valid: ${problems.join('; ')}`, 'proofline task "<plain words>"');
+  return `${writeProposal(root, proposal)}\nproofline contract approve ${sha256(proposal)}\n`;
+}
+
+/** Store whole-contract proposal bytes under .proofline/proposals/<sha256> and return the hash. Never touches proofline.json. */
+function writeProposal(root, proposal) {
   const hex = sha256(proposal);
   const dir = path.join(root, '.proofline', 'proposals');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, hex), proposal);
-  return `${hex}\nproofline contract approve ${hex}\n`;
+  return hex;
+}
+
+const OWNER_STEPS = (hex) => [
+  'The owner reviews the proposal diff and approves it (an agent never runs these):',
+  `  proofline contract approve ${hex}`,
+  '  proofline contract sign',
+  'Then hand the work to the agent:',
+  '  proofline handoff',
+];
+
+/**
+ * Plan, human in the loop: a scope file (written by a person, or by the agent from a planning brief) becomes a
+ * whole-contract proposal. proofline.json and the signature are never written; the owner approves and signs.
+ */
+export function planHuman(root, scopeFile) {
+  if (!scopeFile) throw refuse('name the scope file', 'proofline plan --by human <scope.json>');
+  const file = C.contractPath(root);
+  if (!fs.existsSync(file)) throw refuse('no contract yet', 'proofline setup');
+  const before = fs.readFileSync(file, 'utf8');
+  let tasks, rules;
+  try { ({ tasks, owner_rules: rules = [] } = D.decomposeFile(root, path.resolve(root, scopeFile), { against: [file] }).proposal); }
+  catch (e) { throw refuse(e.message, `fix ${scopeFile}, then proofline plan --by human ${scopeFile}`); }
+  let proposal = C.appendTaskText(before, tasks);
+  const have = new Set(JSON.parse(before).owner_rules || []);
+  const fresh = rules.filter((r) => !have.has(r));
+  if (fresh.length && C.arrayEnd(proposal, 'owner_rules') != null) proposal = C.insertValues(proposal, 'owner_rules', fresh);
+  const problems = C.validate(JSON.parse(proposal));
+  if (problems.length) throw refuse(`proposal is not valid: ${problems.join('; ')}`, `fix ${scopeFile}`);
+  const hex = writeProposal(root, proposal);
+  return { hash: hex, tasks: tasks.map((t) => t.id), text: [hex, `tasks: ${tasks.map((t) => t.id).join(', ')}`, ...OWNER_STEPS(hex)].join('\n') + '\n' };
+}
+
+/**
+ * Plan by inference: a brief that tells the agent how to turn the owner's plain words into a scope file and a
+ * proposal, and to stop there. The agent proposes; only the owner approves and signs.
+ */
+export function planBrief(root, words) {
+  const ask = String(words || '').trim();
+  if (!ask) throw refuse('say what to build in plain words', 'proofline plan --by agent "<plain words>"');
+  const file = C.contractPath(root);
+  if (!fs.existsSync(file)) throw refuse('no contract yet', 'proofline setup');
+  const have = (JSON.parse(fs.readFileSync(file, 'utf8')).tasks || []).map((t) => t.id);
+  const remote = git(['remote'], root).out.trim() !== '';
+  const brief = [
+    '# Planning brief (Proofline)',
+    '',
+    '## The owner asks for',
+    ask,
+    '',
+    '## Your job: plan, propose, stop',
+    '1. Break the request into tasks a reviewer can check one by one (a work breakdown). Each task gets acceptance criteria Proofline can run itself: a test that fails before the change and passes after (`test_red_green`), the suite command, `scope`' + (remote ? ', `pushed`' : '') + ', and a grep or command where behaviour is not a test.',
+    `2. Write them as a scope file, \`docs/scopes/<name>.scope.json\`, schema \`${D.SCOPE_SCHEMA}\` (format: docs/DECOMPOSITION.md in the proofline package). Task ids must not clash with: ${have.length ? have.join(', ') : 'none yet'}.`,
+    '3. Propose it: `proofline plan --by human docs/scopes/<name>.scope.json` (MCP: `contract_propose`). It prints the proposal hash and never changes proofline.json.',
+    '4. STOP. Give the owner the hash and these commands, then wait. Never run them yourself:',
+    '   `proofline contract approve <hash>` (the owner reviews the diff), `proofline contract sign` (the owner key).',
+    '5. Start work only after `proofline handoff` reports the contract owner-signed. Then follow AGENTS.md: `proofline next`.',
+    '',
+    '## Scope file skeleton',
+    '```json',
+    JSON.stringify({ schema: D.SCOPE_SCHEMA, prefix: 'T', proposal: { about: ask.slice(0, 80), proposed_by: 'agent' }, defaults: { phase: 'implement', scope: ['src/**', 'test/**', 'README.md', 'package.json', 'package-lock.json'] }, append: { criteria: remote ? ['scope', 'pushed'] : ['scope'] }, tasks: [{ n: 1, title: '<first task>', description: '<what changes and why>', acceptance: [{ statement: '<behaviour> fails on the base and passes now', verifier: { type: 'test_red_green', test_file: 'test/<name>.test.mjs', cmd: 'node --test {test}' } }, { statement: 'suite green', cmd: 'node --test', expect_exit: 0 }] }] }, null, 2),
+    '```',
+  ].join('\n') + '\n';
+  const out = path.join(root, '.proofline', 'plan-brief.md');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, brief);
+  return { brief, file: out };
+}
+
+/**
+ * Hand the signed contract to the agent. BLOCKED unless the contract signature verifies against guard/owner.pub,
+ * which is the owner's review and signature, whoever planned it. Then: the kickoff the agent follows.
+ */
+export function handoff(root) {
+  const file = C.contractPath(root);
+  if (!fs.existsSync(file)) return { ok: false, text: 'BLOCKED: no contract yet\nNext step: proofline setup\n' };
+  const sig = verifyContractSignature(root);
+  if (!sig.armed) return { ok: false, text: `BLOCKED: no owner key is pinned (${sig.detail})\nNext step: proofline setup\n` };
+  if (!sig.ok) return { ok: false, text: `BLOCKED: the contract is not owner-signed: ${sig.detail}\nThe owner reviews and approves the proposal (proofline contract approve <hash>), then signs it (proofline contract sign). An agent cannot do either.\n` };
+  const c = C.load(root);
+  const st = E.taskStatus(root, c);
+  const open = c.tasks.filter((t) => st[t.id]?.status !== 'verified').map((t) => t.id);
+  if (!open.length) return { ok: true, done: true, text: [
+    'DONE: the contract is owner-signed and every task is verified (PASS on the pushed HEAD, claims matching the evidence).',
+    `Tasks: ${c.tasks.map((t) => t.id).join(', ')}`,
+    'Gate reports for the owner: .proofline/reports/<TASK>-latest.md (and .json); proofline status shows the evidence chain.',
+  ].join('\n') + '\n' };
+  return { ok: true, text: [
+    'HANDOFF: the contract is owner-signed (verified against guard/owner.pub). The agent may start.',
+    `Open tasks: ${open.join(', ')}`,
+    'Agent: follow AGENTS.md, one task at a time:',
+    '  1. proofline next (MCP task_next): read the whole brief',
+    '  2. write the failing test first, then the fix on the default path',
+    '  3. proofline verify <TASK> until DECISION: PASS',
+    '  4. commit (one task per commit) and push with hooks on',
+    '  5. proofline gate <TASK> --claims "<report line>", then back to 1',
+    'Done means PASS on the pushed HEAD with claims that match the evidence. Report back to the owner with the gate reports.',
+  ].join('\n') + '\n' };
 }
 
 function unified(current, next) {

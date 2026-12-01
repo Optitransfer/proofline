@@ -4,11 +4,14 @@ import * as P from './index.mjs';
 import { verifyReceipt } from './verify-receipt.mjs';
 import { buildReceipt } from './receipt.mjs';
 import { verifyContractSignature } from './signature.mjs';
+import * as G from './guided.mjs';
 
 const BASE = { type: 'string', description: 'The revision the task started from. Needed in a fresh clone unless task_next pinned it or HEAD carries a Proofline-Base: trailer.' };
 const FRESH = { type: 'boolean', description: 'Run every check again, ignoring results reused under defaults.reuse_results.' };
 const OWNER = { type: 'string', description: "Only this owner's tasks and unowned ones; never another owner's." };
 const TOOLS = [
+  { name: 'plan_brief', description: "Planning brief for the owner's plain-language request: how to break it into tasks with checkable criteria, the scope-file schema, and the rule to propose and then STOP until the owner approves and signs. Writes nothing but .proofline/plan-brief.md.", inputSchema: { type: 'object', properties: { request: { type: 'string', description: "The owner's words." } }, required: ['request'] } },
+  { name: 'contract_propose', description: 'Turn a scope file into a whole-contract proposal and return its hash. Never writes proofline.json or a signature: the owner reviews it (contract approve) and signs it (contract sign). Then stop and wait for the handoff.', inputSchema: { type: 'object', properties: { scope_file: { type: 'string', description: 'Path of the scope file, relative to the repository root.' } }, required: ['scope_file'] } },
   { name: 'contract_create', description: 'Add a task contract (id, title, phase, depends_on, scope, criteria with deterministic verifiers). Returns validity problems; a task without verifiers cannot pass.', inputSchema: { type: 'object', properties: { task: { type: 'object' } }, required: ['task'] } },
   { name: 'task_next', description: 'Return the single next task (phase- and dependency-gated) with its full brief. Call this before starting any work.', inputSchema: { type: 'object', properties: { owner: OWNER } } },
   { name: 'evidence_record', description: 'Record agent-side evidence (notes, commands you ran). Stored hash-chained, but never used to pass a gate: verify re-runs everything itself.', inputSchema: { type: 'object', properties: { type: { type: 'string' }, data: { type: 'object' } }, required: ['type'] } },
@@ -34,6 +37,8 @@ export function handle(root, msg) {
       let r;
       switch (params.name) {
         case 'contract_create': r = P.contractCreate(root, a.task); break;
+        case 'plan_brief': return ok({ content: [{ type: 'text', text: G.planBrief(root, a.request).brief }], isError: false });
+        case 'contract_propose': { const p = G.planHuman(root, a.scope_file); return ok({ content: [{ type: 'text', text: p.text }], isError: false }); }
         case 'task_next': {
           const signature = verifyContractSignature(root);
           if (signature.armed && !signature.ok) throw new Error(`contract not owner-signed\n${signature.detail}`);
