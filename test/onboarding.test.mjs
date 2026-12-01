@@ -23,7 +23,7 @@ function user() {
   fs.mkdirSync(root);
   const sh = (cmd, args, input) => spawnSync(cmd, args, { cwd: root, env, encoding: 'utf8', input });
   const pl = (...args) => sh(process.execPath, [BIN, ...args]);
-  return { base, root, sh, pl, write: (f, s) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), s); } };
+  return { base, root, env, sh, pl, write: (f, s) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), s); } };
 }
 
 function npmInitPackage(u) {
@@ -94,5 +94,28 @@ test('existing repository with an origin, feature branch: push is accepted and t
     const done = u.pl('gate', 'TASK', '--claims', `TASK | done | ${head} | test/change.test.mjs | - | -`);
     assert.equal(done.status, 0, done.stdout);
     assert.match(done.stdout, /The task is done/);
+  } finally { fs.rmSync(u.base, { recursive: true, force: true }); }
+});
+
+test('no git identity configured: next still commits the setup and pins a clean base, and says how to set one', () => {
+  const u = user();
+  try {
+    // As on a fresh Linux machine: git may not guess an identity, and none is configured.
+    const noId = { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true' };
+    const env = { ...u.env, ...noId };
+    for (const k of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) delete env[k];
+    const sh = (cmd, args, input) => spawnSync(cmd, args, { cwd: u.root, env, encoding: 'utf8', input });
+    const pl = (...args) => sh(process.execPath, [BIN, ...args]);
+    assert.equal(sh('git', ['init', '-q', '-b', 'main']).status, 0);
+    npmInitPackage(u);
+    assert.equal(pl('setup').status, 0);
+    const hash = pl('task', 'Add a greeting function').stdout.split('\n')[0].trim();
+    assert.equal(sh(process.execPath, [BIN, 'contract', 'approve', hash], 'y\n').status, 0);
+    assert.equal(pl('contract', 'sign').status, 0);
+    const next = pl('next');
+    assert.equal(next.status, 0, next.stderr + next.stdout);
+    assert.match(next.stdout, /committed as "Proofline"[\s\S]*git config user\.email/);
+    assert.equal(sh('git', ['log', '-1', '--format=%an %s']).stdout.trim(), 'Proofline Add Proofline');
+    assert.equal(sh('git', ['status', '--porcelain', '--', '.gitignore', 'proofline.json', 'proofline.json.sig', 'guard/owner.pub']).stdout, '');
   } finally { fs.rmSync(u.base, { recursive: true, force: true }); }
 });

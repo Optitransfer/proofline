@@ -118,11 +118,15 @@ function commitSetupFiles(root) {
   if (!st.ok || !st.out.trim()) return null;
   const add = git(['add', '--', ...files], root);
   if (!add.ok) throw new Error(`could not stage the Proofline setup files: ${add.err}`);
-  const ci = git(['commit', '-q', '-m', 'Add Proofline', '--', ...files], root);
+  let ci = git(['commit', '-q', '-m', 'Add Proofline', '--', ...files], root);
+  // Git has no user identity here (common on a fresh Linux machine or container). The setup commit is Proofline's
+  // own, so it is made as "Proofline" rather than blocking the user; their own commits still need their identity.
+  const noIdentity = !ci.ok && /Author identity unknown|Please tell me who you are|unable to auto-detect|empty ident/i.test(`${ci.err}\n${ci.out}`);
+  if (noIdentity) ci = git(['-c', 'user.name=Proofline', '-c', 'user.email=proofline@localhost', 'commit', '-q', '-m', 'Add Proofline', '--', ...files], root);
   if (!ci.ok) throw new Error(`could not commit the Proofline setup files (${files.join(', ')}): ${ci.err || ci.out}`);
   const sha = git(['rev-parse', 'HEAD'], root).out;
-  record(root, 'setup_committed', { commit: sha, files });
-  return { commit: sha, files };
+  record(root, 'setup_committed', { commit: sha, files, ...(noIdentity ? { identity: 'Proofline' } : {}) });
+  return { commit: sha, files, noIdentity };
 }
 
 /**
@@ -175,7 +179,7 @@ export function taskNext(root, { owner, base: explicitBase, task: requested } = 
   if (n.task) {
     fs.writeFileSync(path.join(root, '.proofline', 'active'), n.task + '\n');
     n.base = E.latestStart(root, n.task);
-    if (n.setup) n.brief += `\n\n## Setup committed\nProofline's setup files (${n.setup.files.join(', ')}) were committed as "Add Proofline" (${n.setup.commit.slice(0, 8)}) so this task's diff holds only its own work. Push or merge that commit with the task.`;
+    if (n.setup) n.brief += `\n\n## Setup committed\nProofline's setup files (${n.setup.files.join(', ')}) were committed as "Add Proofline" (${n.setup.commit.slice(0, 8)}) so this task's diff holds only its own work. Push or merge that commit with the task.${n.setup.noIdentity ? ' Git has no user identity configured here, so it was committed as "Proofline"; set yours before your own commits: git config user.name "<name>" && git config user.email "<email>".' : ''}`;
     if (n.base) n.brief += `\n\n## Base\nPinned at start: ${n.base}. The pin lives in the local .proofline/ log; in another clone, gate with \`--base ${n.base}\`, or end the task commit message with the trailer \`Proofline-Base: ${n.base}\`.`;
   }
   if (settled) {
