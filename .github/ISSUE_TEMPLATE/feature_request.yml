@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose an improvement to acceptance checks, receipts, onboarding, or CI
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What workflow problem are you trying to solve?
+      description: Describe the coding-agent PR, review bottleneck, or missing evidence rather than only the requested implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a useful result look like?
+      description: Include the user, desired check/output, and any false-block or latency constraints.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Current workaround or alternatives considered
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Evidence safety
+      options:
+        - label: This request contains no secrets, private keys, tokens, or confidential customer code.
+          required: true

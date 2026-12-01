@@ -1,21 +1,19 @@
-## Summary
+## What changed and why
 
-## Requirement IDs
+<!-- Link the task or issue and keep the scope focused. -->
 
-## Scope and exclusions
+## Evidence
 
-## Verification performed
-| Check | Command / method | Result | Evidence |
-|---|---|---|---|
-| | | | |
+- [ ] New behavior has a regression test that failed before the change and passes now.
+- [ ] `npm test` passes, with no skipped, cancelled, or newly hung tests.
+- [ ] The relevant Proofline gate passed on the exact commit, with the base named.
+- [ ] Docs match the implemented behavior; future features are not presented as shipped.
 
-## Independent challenge
-- [ ] Requirements-to-change traceability reviewed
-- [ ] Regression and negative paths considered
-- [ ] Scope drift reviewed
-- [ ] Claims match evidence
-- [ ] Security / permission implications reviewed
+## Security and user impact
 
-## Documentation and changelog
-- [ ] Updated docs / ADR if needed
-- [ ] Updated CHANGELOG.md if needed
+<!-- Note changes to command execution, permissions, signatures, evidence, output privacy, fork behavior, or setup. Explain how failures stay non-green. -->
+
+## Sign-off
+
+- [ ] The commit includes `Signed-off-by: mgillr <36207807+mgillr@users.noreply.github.com>` and was created with hooks enabled.
+- [ ] No secrets, private keys, tokens, or confidential customer code are included.

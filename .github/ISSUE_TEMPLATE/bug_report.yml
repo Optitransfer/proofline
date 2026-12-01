@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a reproducible verification, receipt, CLI, MCP, or Action failure
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happened?
+      description: Include the exact decision, error, and failing criterion when available. Do not include credentials or confidential source code.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Commands, a small public fixture, or the seeded-failure case that demonstrates the issue.
+      placeholder: |
+        npx proofline --version
+        npx proofline verify TASK-1 --fresh
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Proofline version, Node version, OS, and whether this was local CLI, MCP, or GitHub Actions.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Evidence safety
+      options:
+        - label: This report contains no secrets, private keys, tokens, or confidential customer code.
+          required: true
