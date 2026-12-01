@@ -1,9 +1,26 @@
-## What changed and why
+## Summary
 
-<!-- Link the task or issue and keep the scope focused. -->
+## Requirement IDs
+
+## Scope and exclusions
+
+## Verification performed
+| Check | Command / method | Result | Evidence |
+|---|---|---|---|
+| | | | |
+
+## Independent challenge
+- [ ] Requirements-to-change traceability reviewed
+- [ ] Regression and negative paths considered
+- [ ] Scope drift reviewed
+- [ ] Claims match evidence
+- [ ] Security / permission implications reviewed
+
+## Documentation and changelog
+- [ ] Updated docs / ADR if needed
+- [ ] Updated CHANGELOG.md if needed
 
 ## Evidence
-
 - [ ] New behavior has a regression test that failed before the change and passes now.
 - [ ] `npm test` passes, with no skipped, cancelled, or newly hung tests.
 - [ ] The relevant Proofline gate passed on the exact commit, with the base named.
