@@ -15,15 +15,46 @@ Proofline is a local-first CLI and MCP server for coding-agent verification. It 
 
 Current package version: **`0.2.0`**. Proofline requires **Node.js 22 or newer** and is licensed under **Apache-2.0**. Its runtime dependency is **`@optitransfer/agentkey` 0.1.1**; it is not a zero-dependency package.
 
+## How it is used
+
+Proofline sits between you (the owner) and your coding agent. You decide what gets built and sign it; the agent does the work; Proofline checks every task itself before it counts as done.
+
+```text
+ you: "build X"
+   │
+   ├─ plan, option A (human in the loop): you write the scope file
+   │     proofline plan --by human docs/scopes/x.scope.json
+   │
+   └─ plan, option B (inference): the agent breaks your words into tasks
+         proofline plan --by agent "build X"      → the agent's planning brief
+         the agent writes the scope file, then proposes it (plan --by human, or MCP contract_propose)
+   │
+   ▼  a proposal: tasks with checkable acceptance criteria. Nothing is applied yet.
+ you review and sign, in both options. The agent never approves or signs:
+     proofline contract approve <hash>       (shows the diff)
+     proofline contract sign                 (your owner key, pinned in guard/owner.pub)
+   │
+   ▼
+ proofline handoff     BLOCKED until the signature verifies; then the agent's kickoff
+   │
+   ▼  the agent, one task at a time (AGENTS.md): next → failing test → fix → verify → commit/push → gate
+ Proofline re-runs the checks, refuses what is not done, and tells the agent exactly what to fix
+   │
+   ▼
+ done = PASS on the pushed HEAD, with the agent's claims matching the evidence. The gate reports come back to you.
+```
+
+Connect your agent with `proofline setup --agent claude-code`: it adds the Stop hook, registers the MCP server in the project's `.mcp.json`, and copies `AGENTS.md` into the repository (existing files are left as they are). Any other agent can use the CLI or `npx proofline mcp`. Proofline itself calls no model: the planning inference is the agent's, and every decision about done is Proofline's own checks.
+
 ## Current capabilities
 
 - `proofline/1` JSON contracts with phases, dependencies, optional owners, scope rules, stop rules, and ten verifier types: `command`, `test_red_green`, `test_exists`, `metric`, `grep`, `wiring`, `scope`, `docs`, `pushed`, and `file_exists`.
-- Guided `setup → task → contract approve → next` flow, plus manual contract creation, scaffolding, merging, decomposition, validation, signing, and coverage commands.
+- Guided `setup → task → contract approve → next` flow, `plan --by human|agent` for planning with an owner-signed handoff (`handoff`), plus manual contract creation, scaffolding, merging, decomposition, validation, signing, and coverage commands.
 - Independent `verify` and `gate` decisions, corrective instructions, claim reconciliation, and derived task status.
 - Pre-commit and pre-push hooks, byte-specific approval markers, and owner-contract signatures checked against `guard/owner.pub` when that pin exists.
 - A hash-chained local evidence log, JSON and Markdown gate reports, and optional reuse of passing `command` and `metric` results.
 - Contract-bound DSSE receipts at L0 (unsigned) or L1 (agent-signed), offline receipt verification, and a separate zero-config receipt inference path.
-- An MCP stdio server with nine tools and a Claude Code Stop-hook integration for zero-config receipts.
+- An MCP stdio server with eleven tools (including `plan_brief` and `contract_propose`) and a Claude Code Stop-hook integration for zero-config receipts.
 - Opt-in `--isolated` execution for `verify`, `gate`, and `receipt` when the contract supplies a supported pinned image and a container runtime is available.
 - A root GitHub Action for a one-step consumer pull-request check, plus a repository self-gate workflow that re-runs the configured CI gate and uploads `.proofline/reports/`.
 
@@ -43,11 +74,29 @@ npx proofline contract sign
 npx proofline next
 ```
 
-The guided sequence is **setup → task → approve → next**. `task` prints the proposal hash and writes a generic feature proposal under `.proofline/proposals/`; it does not change `proofline.json`. Review the diff in `contract approve` and answer `y` to apply it. Any other answer leaves the contract unchanged.
+With an agent doing the planning and the work (see [How it is used](#how-it-is-used)):
+
+```bash
+npm install --save-dev @optitransfer/proofline @optitransfer/agentkey
+export AGENTKEY_HOME="$HOME/.proofline-owner"
+npx proofline setup --agent claude-code
+npx proofline plan --by agent "what to build, in plain words"
+# The agent reads that brief, writes docs/scopes/<name>.scope.json and proposes it
+# (plan --by human, or MCP contract_propose). It gives you the proposal hash. You review and sign:
+npx proofline contract approve <proposal-hash>
+npx proofline contract sign
+npx proofline handoff
+# The agent works task by task (AGENTS.md). When handoff says DONE, every task is verified;
+# the gate reports are in .proofline/reports/.
+```
+
+To plan without inference, write the scope file yourself ([format](docs/DECOMPOSITION.md)) and run `npx proofline plan --by human docs/scopes/<name>.scope.json`; the review, the signature and the handoff are the same.
+
+The single-task guided sequence is **setup → task → approve → next**. `task` prints the proposal hash and writes a generic feature proposal under `.proofline/proposals/`; it does not change `proofline.json`. Review the diff in `contract approve` and answer `y` to apply it. Any other answer leaves the contract unchanged.
 
 `setup` pins `guard/owner.pub`, so the approved contract must be signed before `next`, `verify`, or `gate`. Run `contract sign` after each approved contract change. `next` selects an unblocked task, prints its full brief, marks it active, and pins its base revision in the local evidence log.
 
-`setup` adds `.proofline/` and, in a Node project, `node_modules/` to `.gitignore`. Before `next` pins a task's base, it commits Proofline's own setup files (`.gitignore`, `proofline.json`, `proofline.json.sig`, `guard/owner.pub`) as one "Add Proofline" commit when they are new or changed, so the task's diff holds only the task's work; push or merge that commit with the task. The task `task` writes fits the repository: its suite check runs `npm test` when `package.json` has a real test script and `node --test` otherwise, and it asks for a push to the remote's default branch, or for no push when the repository has no remote. On a feature branch, `gate` says when the work is pushed but not yet merged.
+`setup` adds `.proofline/` and, in a Node project, `node_modules/` to `.gitignore`. Before `next` pins a task's base, it commits Proofline's own setup files as one "Add Proofline" commit when they are new or changed (`.gitignore`, `proofline.json`, `proofline.json.sig`, `guard/owner.pub`, the `.mcp.json` and `AGENTS.md` agent setup writes, scope files under `docs/scopes/`, and `package.json` with its lockfile while the Proofline install itself is uncommitted); if Git has no user identity configured, that one commit is made as "Proofline", so the task's diff holds only the task's work; push or merge that commit with the task. The task `task` writes fits the repository: its suite check runs `npm test` when `package.json` has a real test script and `node --test` otherwise, and it asks for a push to the remote's default branch, or for no push when the repository has no remote. On a feature branch, `gate` says when the work is pushed but not yet merged.
 
 Follow the brief: write the failing test first, implement the change, and re-run verification until it passes:
 
@@ -67,6 +116,7 @@ Use the task ID and test names from the actual brief and repository. Include mea
 | Area | Commands |
 |---|---|
 | Guided flow | `setup`, `task`, `contract approve`, `watch` |
+| Planning and handoff | `plan --by human <scope.json>`, `plan --by agent "<words>"`, `handoff` |
 | Contract | `init`, `contract create`, `scaffold`, `merge`, `coverage`, `decompose`, `validate`, `show`, `propose`, `sign`, `verify-sig` |
 | Work and evidence | `next`, `brief`, `verify`, `gate`, `report`, `status`, `evidence record`, `evidence verify`, `evidence log` |
 | Receipts | `receipt`, `verify-receipt` |
@@ -125,11 +175,13 @@ The contract must set `env.image` to the supported digest form `node:22.11.0@sha
 
 ## MCP and agent integration
 
-Start the stdio server with `proofline mcp`; [examples/mcp-config.json](examples/mcp-config.json) shows the configuration shape. The nine tools are:
+Start the stdio server with `proofline mcp`; [examples/mcp-config.json](examples/mcp-config.json) shows the configuration shape, and `proofline setup --agent claude-code` writes it to the project's `.mcp.json`. The eleven tools are:
 
-`contract_create`, `task_next`, `evidence_record`, `verify`, `gate`, `report`, `status`, `receipt`, and `verify_receipt`.
+`plan_brief`, `contract_propose`, `contract_create`, `task_next`, `evidence_record`, `verify`, `gate`, `report`, `status`, `receipt`, and `verify_receipt`.
 
-Agent-entered evidence is recorded but never substitutes for independent verification. See [AGENTS.md](AGENTS.md) for the task loop and exact report-line rules. `proofline setup --agent claude-code` or `proofline connect claude-code` adds the Claude Code Stop hook after existing Stop hooks. The Stop hook uses the zero-config receipt path for new session commits. There is no general normalized agent-event adapter in the current implementation.
+`plan_brief` and `contract_propose` are the agent's planning tools: they write a brief and a proposal, never `proofline.json` or its signature. `task_next` refuses while the contract is not owner-signed.
+
+Agent-entered evidence is recorded but never substitutes for independent verification. See [AGENTS.md](AGENTS.md) for planning, the task loop and exact report-line rules. `proofline setup --agent claude-code` adds the Claude Code Stop hook after existing Stop hooks, registers the MCP server in `.mcp.json` and copies `AGENTS.md` into the repository when those files are absent; `proofline connect claude-code` adds only the Stop hook. The Stop hook uses the zero-config receipt path for new session commits. There is no general normalized agent-event adapter in the current implementation.
 
 ## GitHub Action
 

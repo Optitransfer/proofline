@@ -104,15 +104,52 @@ export function contractCreate(root, spec) {
   return { task: t, valid: errs.length === 0, problems: errs };
 }
 
-/** Files Proofline itself writes during setup, approve and sign. They are the project's Proofline setup, never task work. */
-export const SETUP_FILES = ['.gitignore', 'proofline.json', 'proofline.json.sig', 'guard/owner.pub'];
+/** Files Proofline itself writes during setup (agent setup included), approve and sign. They are the project's Proofline setup, never task work. */
+export const SETUP_FILES = ['.gitignore', 'proofline.json', 'proofline.json.sig', 'guard/owner.pub', '.mcp.json', 'AGENTS.md'];
+// Always Proofline's own. The other setup files count only while setup is what changed them (see setupPaths).
+const OWN_FILES = ['proofline.json', 'proofline.json.sig', 'guard/owner.pub'];
+const GITIGNORE_LINES = new Set(['.proofline/', '.proofline', 'node_modules/', 'node_modules']);
+const SCOPES_DIR = 'docs/scopes/';
+const mentionsProofline = (text) => { try { const p = JSON.parse(text); return !!(p.devDependencies?.['@optitransfer/proofline'] || p.dependencies?.['@optitransfer/proofline']); } catch { return false; } };
+
+/**
+ * What the "Add Proofline" commit may hold: the setup files, the scope files a plan was made from (docs/scopes/),
+ * and package.json with its lockfile while the Proofline install itself is not yet committed.
+ */
+function setupPaths(root) {
+  const tracked = (f) => git(['ls-files', '--error-unmatch', '--', f], root).ok;
+  const files = OWN_FILES.filter((f) => fs.existsSync(path.join(root, f)));
+  // AGENTS.md and .mcp.json only while new (agent setup wrote them); a tracked one being edited is the user's work.
+  for (const f of ['.mcp.json', 'AGENTS.md']) if (fs.existsSync(path.join(root, f)) && !tracked(f)) files.push(f);
+  // .gitignore when new, or when the only change is the lines setup adds.
+  if (fs.existsSync(path.join(root, '.gitignore'))) {
+    if (!tracked('.gitignore')) files.push('.gitignore');
+    else {
+      const d = git(['diff', '-U0', 'HEAD', '--', '.gitignore'], root).out.split('\n').filter((l) => /^[+-](?![+-])/.test(l));
+      if (d.length && d.every((l) => l[0] === '+' && GITIGNORE_LINES.has(l.slice(1).trim()))) files.push('.gitignore');
+    }
+  }
+  const scopes = [
+    ...git(['ls-files', '--others', '--exclude-standard', '--', SCOPES_DIR], root).out.split('\n'),
+    ...git(['diff', '--name-only', 'HEAD', '--', SCOPES_DIR], root).out.split('\n'),
+  ].map((f) => f.trim()).filter(Boolean);
+  const out = [...files, ...new Set(scopes)];
+  let now = null; try { now = fs.readFileSync(path.join(root, 'package.json'), 'utf8'); } catch { now = null; }
+  const atHead = git(['show', 'HEAD:package.json'], root);
+  if (now && mentionsProofline(now) && !(atHead.ok && mentionsProofline(atHead.out))) {
+    out.push('package.json');
+    if (fs.existsSync(path.join(root, 'package-lock.json'))) out.push('package-lock.json');
+  }
+  return out;
+}
+const isSetupPath = (f) => SETUP_FILES.includes(f) || f.startsWith(SCOPES_DIR) || f === 'package.json' || f === 'package-lock.json';
 
 /**
  * Before a task's base is pinned: commit Proofline's own setup files when they are new or changed, through the
  * installed hooks, so the task's diff holds only the task's work. Nothing else is staged or committed.
  */
 function commitSetupFiles(root) {
-  const files = SETUP_FILES.filter((f) => fs.existsSync(path.join(root, f)));
+  const files = setupPaths(root);
   if (!files.length) return null;
   const st = git(['status', '--porcelain', '--', ...files], root);
   if (!st.ok || !st.out.trim()) return null;
@@ -141,7 +178,9 @@ function setupBase(root, resolvedDefault) {
   if (resolvedDefault === head.out) return resolvedDefault;
   if (!git(['merge-base', '--is-ancestor', resolvedDefault, head.out], root).ok) return resolvedDefault;
   const changed = git(['diff', '--name-only', resolvedDefault, head.out, '--'], root).out.split('\n').filter(Boolean);
-  return changed.length && changed.every((f) => SETUP_FILES.includes(f)) ? head.out : resolvedDefault;
+  // Start past the default base only when everything on top of it is Proofline's own setup commit(s).
+  const subjects = git(['log', '--format=%s', `${resolvedDefault}..${head.out}`], root).out.split('\n').filter(Boolean);
+  return changed.length && changed.every(isSetupPath) && subjects.length && subjects.every((s) => s === 'Add Proofline') ? head.out : resolvedDefault;
 }
 
 export function taskNext(root, { owner, base: explicitBase, task: requested } = {}) {

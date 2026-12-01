@@ -2,6 +2,16 @@
 
 Proofline decides whether your work is done. Your report is a claim; Proofline re-runs every check itself.
 
+## Planning (before any task exists)
+
+When the owner asks you to plan the work:
+
+1. Read the planning brief: `proofline plan --by agent "<the owner's words>"` (MCP: `plan_brief`).
+2. Break the request into tasks with criteria Proofline can run itself (a red-then-green test, the suite, scope, pushed), and write them as a scope file under `docs/scopes/`.
+3. Propose it: `proofline plan --by human docs/scopes/<name>.scope.json` (MCP: `contract_propose`). This prints a proposal hash and never changes `proofline.json`.
+4. STOP. Give the owner the hash. The owner reviews it with `proofline contract approve <hash>` and signs it with `proofline contract sign`. You never run either.
+5. Start only when `proofline handoff` says the contract is owner-signed. Then follow the loop below.
+
 ## Loop (every task, no exceptions)
 
 1. `proofline next` (MCP: `task_next`). Work only on the task it returns. Read the whole brief. If the contract has owners, add `--owner <your name>` (MCP: `owner`) so you only get your tasks and unowned ones.
