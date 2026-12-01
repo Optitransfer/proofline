@@ -42,7 +42,9 @@ export function run(cmd, { cwd, timeoutS = 600, env } = {}) {
 
 export function git(args, cwd) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
-  return { ok: r.status === 0, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+  const out = r.stdout || '';
+  const err = [(r.stderr || '').trim(), r.error ? String(r.error) : ''].filter(Boolean).join('\n');
+  return { ok: r.status === 0 && !r.error, out: out.trim(), raw: out, err };
 }
 
 /** Where commit `sha` stands against <remote>/<branch>. { ok: false, err } when the remote cannot be read; otherwise
@@ -69,7 +71,7 @@ export function globRe(g) {
   let re = '';
   for (let i = 0; i < g.length; i++) {
     const c = g[i];
-    if (c === '*' && g[i + 1] === '*') { re += '.*'; i++; if (g[i + 1] === '/') i++; }
+    if (c === '*' && g[i + 1] === '*') { re += '[\\s\\S]*'; i++; if (g[i + 1] === '/') i++; }
     else if (c === '*') re += '[^/]*';
     else if (c === '?') re += '[^/]';
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');

@@ -13,7 +13,7 @@ import * as D from '../src/decompose.mjs';
 
 const argv = process.argv.slice(2);
 const flags = {}; const pos = [];
-const SWITCHES = ['fresh', 'check', 'lint-warn']; // never take a value: `verify --fresh T` keeps T as the task
+const SWITCHES = ['fresh', 'check', 'lint-warn', 'isolated']; // never take a value: `verify --fresh T` keeps T as the task
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); if (v !== undefined) flags[k] = v; else if (!SWITCHES.includes(k) && argv[i + 1] && !argv[i + 1].startsWith('--')) flags[k] = argv[++i]; else flags[k] = true; }
@@ -66,8 +66,10 @@ const HELP = `proofline: independent V&V and delivery controller
                                         --owner limits the lane; --base re-pins the base
   brief <TASK> [--owner <name>] [--base <rev>]  brief for a task, with the base verify will use
                                         (refuses another owner's task)
-  verify <TASK> [--claims "line"] [--base <rev>] [--fresh]   run every check independently; prints corrective prompt
-  gate <TASK>|--all [--claims ...] [--base <rev>] [--fresh]  release decision PASS/FAIL/BLOCKED + report (.proofline/reports)
+  verify <TASK> [--claims "line"] [--base <rev>] [--fresh] [--isolated]
+                                         run every check independently; prints corrective prompt
+  gate <TASK>|--all [--claims ...] [--base <rev>] [--fresh] [--isolated]
+                                         release decision PASS/FAIL/BLOCKED + report (.proofline/reports)
                                         --base: the revision the task started from (needed in a fresh clone
                                         unless \`next\` pinned it or HEAD carries a Proofline-Base: trailer)
                                         --fresh: run every check again, ignoring PASS results reused under
@@ -77,7 +79,7 @@ const HELP = `proofline: independent V&V and delivery controller
   evidence record <type> --data '{..}' | evidence verify | evidence log
   verify-receipt <envelope> [--keys <dir>] [--sigstore] [--recompute --base <sha>]
                                         exit 0 verified, 1 failed or differs, 2 unknown key, 3 usage
-  receipt <TASK> [--role <name>] [--base <rev>] [--out <path>] [--vault]
+  receipt <TASK> [--role <name>] [--base <rev>] [--out <path>] [--vault] [--isolated]
                                          contract receipt for a task; without <TASK>, infer a zero-config receipt
   hook pre-commit|pre-push              (used by git hooks)
   hook stop                             read a Stop hook payload on stdin; one receipt for new commits, or silence
@@ -104,15 +106,15 @@ const ACCEPTED_FLAGS = {
   'contract show': [],
   next: ['owner', 'base'],
   brief: ['owner', 'base'],
-  verify: ['claims', 'claims-file', 'base', 'fresh'],
-  gate: ['claims', 'claims-file', 'base', 'fresh', 'all', 'ci', 'skip-pushed'],
+  verify: ['claims', 'claims-file', 'base', 'fresh', 'isolated'],
+  gate: ['claims', 'claims-file', 'base', 'fresh', 'all', 'ci', 'skip-pushed', 'isolated'],
   report: [],
   status: ['owner'],
   'evidence record': ['data'],
   'evidence verify': [],
   'evidence log': [],
   'verify-receipt': ['keys', 'sigstore', 'recompute', 'base'],
-  receipt: ['base', 'role', 'task', 'out', 'vault'],
+  receipt: ['base', 'role', 'task', 'out', 'vault', 'isolated'],
   hook: [],
   watch: [],
   connect: [],
@@ -243,7 +245,7 @@ try {
         }
         throw new Error('which task? (proofline next)');
       }
-      const outs = ids.map((id) => P.E.gate(root, id, { claims: claims(), base: base(), fresh: flags.fresh === true, skipTypes: flags['skip-pushed'] || flags.ci ? ['pushed'] : [] }));
+      const outs = ids.map((id) => P.E.gate(root, id, { claims: claims(), base: base(), fresh: flags.fresh === true, isolated: flags.isolated === true, skipTypes: flags['skip-pushed'] || flags.ci ? ['pushed'] : [] }));
       const worst = outs.some((o) => o.decision === 'BLOCKED') ? 'BLOCKED' : outs.some((o) => o.decision === 'FAIL') ? 'FAIL' : 'PASS';
       const note = settled ? `${settled.message}\n\n` : '';
       print(outs.length === 1 ? outs[0] : { decision: worst, gates: outs.map((o) => ({ task: o.task, decision: o.decision, failing: o.failing, blocked: o.blocked })) },
@@ -271,6 +273,7 @@ try {
       break;
     }
     case 'receipt': {
+      if (!ownerGate(root)) break;
       if (flags.task === true || flags.role === true || flags.out === true || flags.base === true) throw new Error('receipt flags need values');
       const task = typeof flags.task === 'string' ? flags.task : sub;
       const r = await buildReceipt(root, {
@@ -279,9 +282,10 @@ try {
         task,
         out: flags.out === true ? undefined : flags.out,
         vault: flags.vault === true,
+        isolated: flags.isolated === true,
       });
       print(r);
-      if (typeof task === 'string' && Number.isInteger(r.exitCode)) process.exitCode = r.exitCode;
+      if (Number.isInteger(r.exitCode)) process.exitCode = r.exitCode;
       break;
     }
     case 'hook': {

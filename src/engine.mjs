@@ -9,6 +9,7 @@ import { parseClaims, checkClaim } from './claims.mjs';
 import { record, readLog, verifyChain } from './evidence.mjs';
 import * as RC from './cache.mjs';
 import { resolveIsolation, COVERAGE_LIMITS } from './isolate.mjs';
+import { verifyContractSignature } from './signature.mjs';
 
 export const KNOWN_LIMITS = [
   'Proofline runs on the same machine as the agent: an agent with shell access could edit .proofline/ or proofline.json. The hash chain makes edits detectable, contract weakening vs the base revision is flagged, and CI re-verifies from a clean checkout; protect proofline.json with CODEOWNERS/branch protection for a hard boundary.',
@@ -97,6 +98,8 @@ export function unapprovedContractChange(root, explicit) {
   if (C.contractHash(baseContract) === C.contractHash(c)) return null;
   let raw;
   try { raw = fs.readFileSync(path.join(root, 'proofline.json')); } catch { return null; }
+  const signature = verifyContractSignature(root);
+  if (signature.armed && signature.ok) return null;
   if (approvalMarker(root, raw).approved) return null;
   const weak = C.weakenings(baseContract, c);
   return weak.length
@@ -114,10 +117,30 @@ export function baseBrief(root, c, t, explicit) {
   return L.join('\n');
 }
 
+function ownerSignatureBlock(root, c, t, explicitBase) {
+  const signature = verifyContractSignature(root);
+  if (!signature.armed || signature.ok) return null;
+  const detail = `contract not owner-signed: ${signature.detail}`;
+  const results = t.criteria.map((a) => ({
+    id: a.id, statement: a.statement, mandatory: a.mandatory !== false,
+    type: a.verifier.type, status: 'blocked', detail,
+  }));
+  return {
+    isolated: false, env_digest: null, heuristic: true, coverage_limits: COVERAGE_LIMITS,
+    pushed: false, task: t.id, title: t.title, phase: t.phase, decision: 'BLOCKED',
+    base: null, base_ref: explicitBase || t.base || C.defaultBase(c), base_source: 'owner signature guard',
+    ...headInfo(root), contract_hash: C.contractHash(c), results, reuse: 'off', reused: [],
+    forbidden: [], weakenings: [], contract_fields: [], contract_change: 'unknown', marker: null,
+    blocked: [detail], failing: [], measured: {}, claims: [], changed: [], ts: new Date().toISOString(),
+  };
+}
+
 export function verifyTask(root, taskId, opts = {}) {
   const { claims, only, skipTypes = [], base: explicitBase, machine, fresh = false } = opts;
   const c = C.load(root);
   const t = taskById(c, taskId);
+  const ownerBlock = ownerSignatureBlock(root, c, t, explicitBase);
+  if (ownerBlock) return ownerBlock;
   const iso = resolveIsolation(c, opts);
   const errs = C.validate(c);
   // Base is pinned when the task starts, so pushing the work does not move the goalposts.

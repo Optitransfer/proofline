@@ -5,6 +5,7 @@ import path from 'node:path';
 import { receiptZeroConfig, changedTests } from './infer.mjs';
 import { verifyTask } from './engine.mjs';
 import { git } from './util.mjs';
+import { verifyContractSignature } from './signature.mjs';
 
 const STATEMENT = 'https://in-toto.io/Statement/v1';
 const PAYLOAD_TYPE = 'application/vnd.in-toto+json';
@@ -111,16 +112,17 @@ function verifySignatures(envelope, keys) {
   let verified = 0;
   let unknown = 0;
   let failed = 0;
+  const verifiedKeyids = [];
   for (const s of envelope.signatures) {
     const id = typeof s?.keyid === 'string' ? s.keyid : '';
     const sig = fromB64(s?.sig || '');
     const key = keys.get(id);
     if (!key || !sig) { unknown++; continue; }
     const ok = crypto.verify(null, data, key, sig);
-    if (ok) verified++;
+    if (ok) { verified++; verifiedKeyids.push(id); }
     else failed++;
   }
-  return { body, verified, unknown, failed };
+  return { body, verified, unknown, failed, verifiedKeyids };
 }
 
 /**
@@ -133,6 +135,10 @@ export async function verifyReceipt(envelopePath, opts = {}) {
   try { raw = JSON.parse(fs.readFileSync(envelopePath, 'utf8')); }
   catch { return result(1, 'envelope is not JSON'); }
   if (opts.sigstore) return verifySigstore(raw);
+  if (opts.recompute && opts.root) {
+    const signature = verifyContractSignature(opts.root);
+    if (signature.armed && !signature.ok) return result(2, `contract not owner-signed: ${signature.detail}`);
+  }
   if (Array.isArray(raw?.signatures) && raw.signatures.length === 0) return result(2, 'unsigned L0 receipt; authenticity is not established', { level: 'L0' });
   const keys = loadKeys(opts.keys || (process.env.AGENTKEY_HOME ? path.join(process.env.AGENTKEY_HOME, 'keys') : ''));
   const sig = verifySignatures(raw, keys);
@@ -147,6 +153,10 @@ export async function verifyReceipt(envelopePath, opts = {}) {
   if (schema) return result(1, `schema: ${schema}`);
   const level = statement.predicate.level;
   const predicate = statement.predicate;
+  if (level === 'L2') return result(1, 'L2 requires a CI attestation; ordinary agentkey DSSE verification cannot establish it', { level });
+  if (predicate.task !== undefined && !sig.verifiedKeyids.includes(predicate.agent.kid)) {
+    return result(1, 'predicate.agent.kid does not match a verified envelope keyid', { level });
+  }
   const root = opts.root || process.cwd();
   if (predicate.task !== undefined && opts.root) {
     const localHead = git(['rev-parse', '--verify', '--quiet', 'HEAD'], root);

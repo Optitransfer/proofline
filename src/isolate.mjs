@@ -58,11 +58,29 @@ function result(cmd, cwd, started, child) {
   };
 }
 
+function writableBinds(cwd, writable) {
+  if (!writable.length) return [];
+  if (!cwd) throw new Error('writable sandbox paths require a repository cwd');
+  const root = path.resolve(cwd);
+  return writable.map((rel) => {
+    if (typeof rel !== 'string' || !rel || path.isAbsolute(rel)) throw new Error('writable sandbox paths must stay in the repository');
+    const source = path.resolve(root, rel);
+    const relative = path.relative(root, source);
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error('writable sandbox paths must stay in the repository');
+    }
+    return { source, target: path.posix.join('/work', relative.split(path.sep).join('/')) };
+  });
+}
+
 function bwrapArgs(cmd, cwd, extra, writable) {
-  const args = ['--unshare-net', '--die-with-parent', '--ro-bind', '/', '/', '--tmpfs', '/tmp', '--clearenv', '--setenv', 'HOME', '/tmp', '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin'];
+  const args = ['--unshare-net', '--die-with-parent', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--clearenv', '--setenv', 'HOME', '/tmp', '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin'];
+  for (const dir of ['/usr', '/bin', '/sbin', '/lib', '/lib64']) {
+    if (fs.existsSync(dir)) args.push('--ro-bind', dir, dir);
+  }
   if (cwd) {
     args.push('--ro-bind', cwd, '/work', '--chdir', '/work');
-    for (const rel of writable) args.push('--bind', path.resolve(cwd, rel), path.posix.join('/work', rel));
+    for (const bind of writableBinds(cwd, writable)) args.push('--bind', bind.source, bind.target);
   } else {
     args.push('--chdir', '/tmp');
   }
