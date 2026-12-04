@@ -53,3 +53,5 @@ General normalized event fixtures, adapter conformance, redaction metadata, rich
 ## Release evidence
 
 For each release, record the exact revision and package version, passing required checks, and known limitations. Version `0.2.0` is published; the [distribution ledger](distribution/channels.md) records each channel with its evidence. CI success alone does not establish a publication, a hosted service, customer adoption, or an L2 CI attestation.
+
+The [evidence and validation package](strategy/evidence-and-validation.md) separates what has been measured from what is demonstrated, backed by tests, or hypothesized, and states what each demonstration does and does not prove.
