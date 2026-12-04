@@ -1,8 +1,8 @@
 # Releases
 
-## 0.2.0 release candidate
+## 0.2.0
 
-Release candidate revision: the commit that lands this file and the `0.2.0` package metadata. Do not infer publication from the presence of this document.
+Released from tag `v0.2.0` (commit `073d7f6`). The owner published it to npm and GitHub Marketplace on 2026-12-01; the [distribution ledger](distribution/channels.md) records the evidence for each channel and the owner-signed attestation. The checklist below is the record of how it was released; step 7, the official MCP Registry, is not yet done.
 
 Included:
 

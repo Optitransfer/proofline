@@ -2,6 +2,8 @@
 
 This document describes the current implementation first. The earlier adapter/run-coordinator architecture is retained only as future design direction.
 
+The architecture below is the Stage 1 product in the [product strategy](strategy/product-strategy.md): a verification engine that runs next to the code. Later stages (organization policy, managed verification, L2 attestation) are intended to build around this engine rather than replace it; none of them exists.
+
 ## Current component view
 
 ```mermaid
@@ -38,7 +40,7 @@ flowchart TB
 | `src/evidence.mjs`, `src/cache.mjs` | Hash-chained evidence and opt-in reuse of clean-tree command/metric PASS results. |
 | `src/isolate.mjs` | Optional Docker, Podman, or bubblewrap execution for command, red-green, and metric checks. |
 | `src/receipt.mjs`, `src/verify-receipt.mjs` | Contract/zero-config receipts, DSSE signing, schema/subject checks, and offline verification. |
-| `src/mcp.mjs` | Newline-delimited JSON-RPC MCP server on stdio with nine tools. |
+| `src/mcp.mjs` | Newline-delimited JSON-RPC MCP server on stdio with eleven tools: `plan_brief`, `contract_propose`, `contract_create`, `task_next`, `evidence_record`, `verify`, `gate`, `report`, `status`, `receipt`, `verify_receipt`. |
 | `src/hook-stop.mjs` | Claude Code Stop-hook installation and zero-config receipts for new session commits. |
 | `src/vault.mjs` | Explicit optional HiveVault digest and note requests. |
 
@@ -76,4 +78,4 @@ Agent-authored evidence and claims never satisfy a gate by themselves. Owner sig
 
 The original design proposed a general run coordinator, normalized agent-event schema, vendor adapter matrix, observer, rich requirement-to-change graph, exception workflow, and portable run directory. Those components do not exist as described. Current integrations are the MCP tool boundary, Git hooks, and the Claude Code Stop hook.
 
-A reusable Apache-2.0 GitHub Action is planned. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is also **PLANNED**, not implemented or production-ready. No Marketplace publication, stable release, customers, or adoption is claimed.
+The root composite GitHub Action (`action.yml`) runs the same CLI as a pull-request check and is published on GitHub Marketplace; see the [distribution ledger](distribution/channels.md). A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is **PLANNED**, not implemented or production-ready. No stable release, customers, or adoption is claimed.

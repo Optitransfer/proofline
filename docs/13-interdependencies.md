@@ -45,10 +45,14 @@ There is no required model provider, hosted Proofline API, embedded database, or
 
 Optional components must not silently turn missing evidence into PASS. Owner signature, base resolution, evidence integrity, and requested isolation are fail-closed prerequisites where applicable.
 
+## Boundary with planned infrastructure
+
+Everything in the dependency map above belongs to Stage 1 in the [product strategy](strategy/product-strategy.md). Stage 2 services, such as hosted runners, key custody and evidence retention, would add the new dependencies described below; none of them exists today.
+
 ## Future design dependencies
 
 The original dependency register included normalized event schemas, a general run state machine, a vendor adapter, rich requirement traceability, structured command policy, and pilot instrumentation. Those are design candidates, not current modules. Current evidence reports can support evaluation, but human labels and aggregate pilot metrics require separate tooling.
 
-A reusable Apache-2.0 GitHub Action is **PLANNED**. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is also **PLANNED** and would introduce new service dependencies; none of those hosted dependencies exists in the current implementation. No production service, Marketplace release, or customer adoption is claimed.
+The root composite GitHub Action is published (see the [distribution ledger](distribution/channels.md)); it runs the same CLI and adds no service dependency. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is **PLANNED** and would introduce new service dependencies; none of those hosted dependencies exists in the current implementation. No production service or customer adoption is claimed.
 
 Any future context connector must remain optional and non-authoritative: historical context cannot satisfy current-run checks, and local core verification must continue without the connector.

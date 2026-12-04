@@ -4,6 +4,8 @@
 
 This is a **proposed evaluation framework**, not a results report. The repository contains no published pilot dataset, measured adoption, customer counts, production-service metrics, or numerical go/no-go results.
 
+This framework is the basis of the public validation programme in the [evidence and validation package](strategy/evidence-and-validation.md). Results are published there only once measured, with their denominators and limitations.
+
 ## Product question
 
 Does Proofline catch meaningful omissions and unsupported completion claims at an acceptable cost in latency, false blocks, and reviewer attention?

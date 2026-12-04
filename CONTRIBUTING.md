@@ -4,7 +4,7 @@
 
 The repository contains a Node.js 22 CLI, an MCP stdio server, deterministic verification logic, Git hooks, receipts, and tests. The package version is `0.2.0`. The local package is Apache-2.0 and has a runtime dependency on `@optitransfer/agentkey`.
 
-A reusable GitHub Action and a hosted GitHub App are planned directions, not implemented features. Do not describe them as released, production-ready, Marketplace-published, or adopted.
+The root composite GitHub Action is published on GitHub Marketplace and the CLI on npm; the [distribution ledger](docs/distribution/channels.md) records the evidence for each channel. A hosted GitHub App is a planned direction, not an implemented feature: do not describe it as released, production-ready, or adopted, and do not claim a distribution channel the ledger does not record.
 
 Use [Issues](https://github.com/Optitransfer/proofline/issues) for reproducible bugs and focused proposals, and [Discussions](https://github.com/Optitransfer/proofline/discussions) for questions and broader design discussion.
 
@@ -40,7 +40,7 @@ The [documentation index](docs/00-index.md) identifies current references versus
 - Are command execution and secret exposure documented honestly? The current host runner has no general allowlist or automatic output redaction.
 - Are optional integrations really optional, with standalone local behavior preserved?
 - Can a reviewer reproduce the result from the identified revision and contract?
-- Do documentation changes avoid claims of stable releases, hosted services, Marketplace publication, production readiness, or adoption without evidence?
+- Do documentation changes avoid claims of stable releases, hosted services, production readiness, customers, or adoption without evidence, and match the distribution ledger for every channel they name?
 
 ## CI
 

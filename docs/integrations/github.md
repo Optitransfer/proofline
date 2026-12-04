@@ -99,4 +99,4 @@ The Action re-runs checks from the pull-request revision. Those PR-code self-tes
 
 For a public seeded-failure demonstration, clone the repository and run `node examples/demo/catch.mjs`: the script builds a throwaway repository and shows five invalid completion claims failing, followed by the real implementation passing. The `consumer-smoke` job in this repository's workflow also exercises the root composite Action on every pull request. The materials under `fixtures/evasions/` are internal test inputs, not a separate hosted consumer fixture.
 
-The root Action is not published on GitHub Marketplace; see the [distribution ledger](../distribution/channels.md) for actual channel status.
+The root Action is published on [GitHub Marketplace](https://github.com/marketplace/actions/proofline-acceptance-gate) as Proofline Acceptance Gate; the [distribution ledger](../distribution/channels.md) records the release, its commit, and the owner's signed attestation.
