@@ -133,7 +133,9 @@ npx proofline gate TASK --claims 'TASK | done | <commit> | test/change.test.mjs 
 npx proofline next
 ```
 
-Use the task ID and test names from the actual brief and repository. Include measured metric values when the contract has metrics. In a fresh clone without the local base pin, pass `--base <revision>` to `verify` and `gate`, or use a `Proofline-Base: <sha>` commit trailer.
+Use the task ID and test names from the actual brief and repository. Include measured metric values when the contract has metrics. In a fresh clone without the local base pin, pass `--base <revision>` to `verify` and `gate`, or use a `Proofline-Base: <sha>` commit trailer. A task with scope or red-green checks never passes on an empty diff: when nothing changed since its base, the decision is BLOCKED with the reason. To gate a repository's root commit as a whole, use `--base EMPTY` (Git's empty tree).
+
+The Git hooks find Proofline when they run: the repository's own `node_modules/@optitransfer/proofline` first, then the install that ran `init`; with neither, they refuse with the install command. `init` warns when the hooks directory is shared by several worktrees.
 
 `proofline watch [TASK]` is an optional bounded status view, not a replacement for `next`, `verify`, or `gate`. For a manual contract, use `proofline init`, `proofline contract create --from task.json`, and the approval/signature flow above. See the [example contract](examples/demo-contract/proofline.json).
 

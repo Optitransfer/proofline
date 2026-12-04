@@ -18,7 +18,11 @@ function nodeVersion(root, env) {
 export const TEST_FILE_RE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[mc]?[jt]sx?$/;
 const sub = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
 
+/** Git's empty tree. As a base (`--base EMPTY`) it gates a root commit as a whole: every tracked file is the change. */
+export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
 export function resolveBase(root, ref) {
+  if (ref === 'EMPTY' || ref === EMPTY_TREE) return EMPTY_TREE;
   const r = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root);
   return r.ok ? r.out : null;
 }
@@ -164,7 +168,8 @@ export const verifiers = {
     if (!ctx.base) return { status: 'error', detail: 'base revision unresolved; cannot prove red-green' };
     const wt = fs.mkdtempSync(path.join(os.tmpdir(), 'proofline-base-'));
     try {
-      const add = git(['worktree', 'add', '--detach', '--force', wt, ctx.base], ctx.root);
+      // Against the empty tree the base is an empty directory: nothing exists yet, so the test cannot pass there.
+      const add = ctx.base === EMPTY_TREE ? { ok: true } : git(['worktree', 'add', '--detach', '--force', wt, ctx.base], ctx.root);
       if (!add.ok) return { status: 'error', detail: `git worktree add failed: ${add.err}` };
       for (const f of [v.test_file, ...(v.support_files || [])]) {
         fs.mkdirSync(path.dirname(path.join(wt, f)), { recursive: true });

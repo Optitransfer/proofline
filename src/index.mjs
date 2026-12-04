@@ -52,10 +52,21 @@ export const PREV_SUFFIX = '.proofline-prev';
  * No bypass variable is read here, by design.
  */
 export function hookScript(h, node = process.execPath, bin = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'bin', 'proofline.mjs')) {
-  const gate = `"${node}" "${bin}" hook ${h} "$@"`;
+  // Resolved when the hook runs (#20): the repository's own install first, then the one that ran init. Neither: refuse.
+  const gate = `"$node" "$bin" hook ${h} "$@"`;
   return [
     '#!/bin/sh',
     `${HOOK_MARK}; there is no skip/bypass variable`,
+    `node="${node}"`,
+    'command -v "$node" >/dev/null 2>&1 || node="$(command -v node)"',
+    'top="$(git rev-parse --show-toplevel 2>/dev/null)"',
+    'bin=""',
+    'if [ -n "$top" ] && [ -f "$top/node_modules/@optitransfer/proofline/bin/proofline.mjs" ]; then bin="$top/node_modules/@optitransfer/proofline/bin/proofline.mjs"',
+    `elif [ -f "${bin}" ]; then bin="${bin}"; fi`,
+    'if [ -z "$bin" ] || [ -z "$node" ]; then',
+    `  echo "proofline ${h}: no Proofline install found for this repository (none in node_modules, and the one recorded at init is gone). Next step: npm install --save-dev @optitransfer/proofline" >&2`,
+    '  exit 1',
+    'fi',
     `# If a ${h} hook was here before init, it was kept as ${h}${PREV_SUFFIX}: it runs first, and its refusal stands.`,
     `prev="$(dirname "$0")/${h}${PREV_SUFFIX}"`,
     'if [ -x "$prev" ]; then',
@@ -77,6 +88,12 @@ export function installHooks(root) {
   const dir = path.resolve(root, hd.out);
   fs.mkdirSync(dir, { recursive: true });
   const out = [];
+  const gitDir = git(['rev-parse', '--absolute-git-dir'], root).out;
+  const common = git(['rev-parse', '--git-common-dir'], root).out;
+  const real = (x) => { try { return fs.realpathSync(x); } catch { return path.resolve(x); } };
+  if (gitDir && common && real(path.resolve(root, common)) !== real(gitDir)) {
+    out.push(`warning: the hooks in ${dir} are shared by every worktree of this repository; they run the repository's own Proofline (node_modules) when present`);
+  }
   for (const h of ['pre-commit', 'pre-push']) {
     const f = path.join(dir, h), prev = f + PREV_SUFFIX;
     let cur = null; try { cur = fs.readFileSync(f, 'utf8'); } catch {}

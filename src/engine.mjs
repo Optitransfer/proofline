@@ -83,7 +83,14 @@ export function taskBase(root, c, t, explicit) {
   const diffBased = t.criteria.some((a) => ['scope', 'test_red_green'].includes(a.verifier?.type)) || forbiddenOn({ ...C.DEFAULT_FORBIDDEN, ...(c.forbidden || {}) });
   if (base && head && source === 'default' && diffBased && git(['merge-base', '--is-ancestor', head, base], root).ok)
     problems.push(`base: no base is pinned for ${t.id}, and the default base ${ref} is ${base === head ? 'HEAD' : 'ahead of HEAD'} (${base.slice(0, 8)}), so the diff does not hold this work and the forbidden scan, scope, red-green and weakening checks would see nothing`);
-  return { ref, source, base, problems };
+  // Any other base equal to HEAD with a clean tree: nothing changed, so a diff check would pass on nothing (#17).
+  const diffChecks = t.criteria.some((a) => ['scope', 'test_red_green'].includes(a.verifier?.type));
+  let emptyDiff = null;
+  if (base && head && source !== 'default' && base === head && diffChecks) {
+    const dirty = git(['status', '--porcelain'], root).out.split('\n').some((l) => l && !l.includes('.proofline/'));
+    if (!dirty) emptyDiff = `base: nothing changed since the base ${base.slice(0, 8)} (${source}): it is HEAD and the tree is clean, so the diff checks passed on nothing. Next step: verify against the revision before the work (--base <rev>), or for a root commit --base EMPTY`;
+  }
+  return { ref, source, base, problems, emptyDiff };
 }
 
 /** One line when the working contract differs from `explicit` (or the default base) and no marker approves it. */
@@ -145,7 +152,7 @@ export function verifyTask(root, taskId, opts = {}) {
   const iso = resolveIsolation(c, opts);
   const errs = C.validate(c);
   // Base is pinned when the task starts, so pushing the work does not move the goalposts.
-  const { ref: baseRef, source: baseSource, base, problems: baseProblems } = taskBase(root, c, t, explicitBase);
+  const { ref: baseRef, source: baseSource, base, problems: baseProblems, emptyDiff } = taskBase(root, c, t, explicitBase);
   const ctx = { root, contract: c, task: t, base, changed: base ? changedFiles(root, base) : new Map(), measured: {}, machine, baseline: c.baseline?.metrics, tolerancePct: c.defaults?.regression_tolerance_pct, flakyReruns: c.defaults?.flaky_reruns ?? 1, sandbox: iso.sandbox };
   const results = [];
   const reuse = RC.settings(c);
@@ -218,6 +225,7 @@ export function verifyTask(root, taskId, opts = {}) {
   }
   for (const f of forbidden) failing.push(`forbidden ${f.rule} in ${f.file}: ${f.line}`);
   let decision = blocked.length ? 'BLOCKED' : failing.length ? 'FAIL' : 'PASS';
+  if (decision === 'PASS' && emptyDiff) { blocked.push(emptyDiff); decision = 'BLOCKED'; }
 
   const metricLabels = {};
   for (const a of t.criteria) if (a.verifier.type === 'metric') metricLabels[a.verifier.name || a.verifier.key] = a.verifier.labels || [];
