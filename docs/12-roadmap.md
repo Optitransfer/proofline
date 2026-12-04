@@ -20,9 +20,9 @@ These are implemented capabilities, not a claim of stable release or production 
 
 - Continue fail-closed verifier, clean-install, trust-boundary, and guided-path regression coverage.
 - Keep documentation, CLI flags, reports, receipt behavior, and known limitations aligned with the code.
-- Package a reusable pull-request check as a free Apache-2.0 GitHub Action, with explicit base/head results and safe fork behavior.
+- Keep the published root Action (Proofline Acceptance Gate) and the npm package current with each release, with explicit base/head results and safe fork behavior.
 
-The reusable Action is **PLANNED**. No root Action package, Marketplace publication, or consumer adoption is claimed by this document.
+The root Action is published on GitHub Marketplace and the CLI on npm; the [distribution ledger](distribution/channels.md) records both. No consumer adoption is claimed by this document.
 
 ## PLANNED: hosted GitHub App
 

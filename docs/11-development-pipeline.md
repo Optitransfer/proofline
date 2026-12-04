@@ -41,6 +41,6 @@ Documentation uploaded as an artifact is not itself software verification. This 
 - Name the requirement or task and update tests, current-facing docs, and the changelog as appropriate.
 - Require explicit review for command execution, evidence integrity, signatures/receipts, gate logic, permissions, and schema changes.
 - Do not weaken a mandatory gate without owner approval and a recorded rationale.
-- Record the package version, revision, test evidence, and known limitations for any prerelease.
+- Record the package version, revision, test evidence, and known limitations for each release.
 
-The current package version is `0.2.0`. Record the actual registry and release status in `distribution/channels.md` rather than inferring publication from the version alone. The Apache-2.0 CLI and future reusable Action are intended to remain free; Marketplace publication is not claimed. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is **PLANNED**, not an existing release or production service.
+The current package version is `0.2.0`. Record the actual registry and release status in `distribution/channels.md` rather than inferring publication from the version alone. The Apache-2.0 CLI and the root Action are intended to remain free; the ledger records their publication on npm and GitHub Marketplace. A hosted GitHub App with managed runners, key management, retention/export, and GitHub billing is **PLANNED**, not an existing release or production service.
