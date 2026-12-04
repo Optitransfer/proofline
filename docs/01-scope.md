@@ -19,6 +19,8 @@ The runtime includes `@optitransfer/agentkey` 0.1.1. HiveVault is optional and u
 
 The npm package and the root Action are published. The [distribution ledger](distribution/channels.md) records each channel, its evidence, and its date.
 
+This product is Stage 1 of a wider proposition, independent assurance for autonomous software; the [product strategy](strategy/product-strategy.md) describes the later stages. They are directions, not part of the current scope.
+
 ## Current boundaries
 
 - The repository owner controls contract approval and signing; the implementing agent does not approve its own rule changes.

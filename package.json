@@ -1,7 +1,7 @@
 {
   "name": "@optitransfer/proofline",
   "version": "0.2.0",
-  "description": "Independent V&V for coding agents. The agent says done; Proofline re-runs every check against a contract, rejects claims the evidence does not support, and gates the push.",
+  "description": "Independent assurance for autonomous software, starting with coding agents. The agent says done; Proofline re-runs every check against an owner-signed contract, rejects claims the evidence does not support, and gates the push.",
   "keywords": [
     "ai-agents",
     "llm",

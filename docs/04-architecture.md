@@ -2,6 +2,8 @@
 
 This document describes the current implementation first. The earlier adapter/run-coordinator architecture is retained only as future design direction.
 
+The architecture below is the Stage 1 product in the [product strategy](strategy/product-strategy.md): a verification engine that runs next to the code. Later stages (organization policy, managed verification, L2 attestation) are intended to build around this engine rather than replace it; none of them exists.
+
 ## Current component view
 
 ```mermaid

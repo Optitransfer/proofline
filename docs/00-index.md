@@ -29,6 +29,18 @@ These documents retain useful product reasoning but are not implementation statu
 - [14 — Metrics and evaluation](14-metrics.md): proposed evaluation framework; no pilot results are reported.
 - [Architecture decision records](adr/): accepted design history, with current-vocabulary notes where needed.
 
+## Strategy
+
+These pages set out the company proposition. They link to the capability baseline for status and do not change what the implementation references above describe.
+
+- [Capability baseline](strategy/capability-baseline.md): what is implemented, published, planned or hypothesized, with evidence.
+- [Vision](strategy/vision.md): independent assurance across three horizons of autonomous software.
+- [Investment thesis](strategy/investment-thesis.md): the case, and what is not yet proven.
+- [Product strategy](strategy/product-strategy.md): three stages, commercial milestones and dependencies.
+- [Market and competitive landscape](strategy/market-landscape.md): adjacent categories, substitutes and defensibility.
+- [Commercial model](strategy/commercial-model.md): buyer, open-source core and pricing hypotheses.
+- [Evidence and validation](strategy/evidence-and-validation.md): measured results, demonstrations and the validation programme.
+
 ## Current status vocabulary
 
 | Layer | Values | Meaning |

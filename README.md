@@ -9,7 +9,33 @@
 
 [![proofline](https://github.com/Optitransfer/proofline/actions/workflows/proofline.yml/badge.svg)](https://github.com/Optitransfer/proofline/actions/workflows/proofline.yml) [![npm](https://img.shields.io/npm/v/@optitransfer/proofline?label=npm)](https://www.npmjs.com/package/@optitransfer/proofline)
 
-**The agent says done. Proofline re-runs the contract checks and reconciles the report with the results.**
+**Independent assurance for autonomous software.**
+
+The agent says done. Proofline reruns the owner's checks, reconciles the agent's report with the results, and decides from evidence whether the work can be accepted.
+
+As agents move from assisting developers to building, changing and maintaining software with less supervision, the system that does the work cannot be the final authority on whether it succeeded. Proofline is that independent authority: the owner approves and signs checkable terms before the work starts, Proofline verifies the result against them, and each decision leaves evidence that someone else can verify later.
+
+Today Proofline does this for coding-agent work in Git repositories, as a local-first CLI and MCP server, Git hooks and a GitHub Action, free under Apache-2.0. The longer-term direction is the same assurance across more autonomous software delivery and operation; the [roadmap](docs/12-roadmap.md) keeps current capabilities and directions apart.
+
+## Why it matters
+
+- **An agent's report is a claim.** Agents can report work that was not done, write tests that pass without proving the change, skip or weaken tests, or edit outside the task. [`examples/demo/catch.mjs`](examples/demo/catch.mjs) reproduces five of these, and Proofline catches each one.
+- **Checking every agent change by hand** takes the reviewer time that agents were meant to save. An independent, automated acceptance check lets people spend review time where judgment is needed.
+- **As agents delegate to other agents,** acceptance has to sit outside any single agent, model or vendor, with evidence that outlasts the session.
+
+## Strategy
+
+Proofline is built as an independent assurance layer, with coding-agent verification as its first product. These pages set out the proposition and keep what exists apart from what is planned:
+
+- [Capability baseline](docs/strategy/capability-baseline.md): what is implemented, published, planned or hypothesized, with the evidence for each.
+- [Vision](docs/strategy/vision.md): three horizons, from AI-assisted development to continuously evolving software.
+- [Investment thesis](docs/strategy/investment-thesis.md): why now, the initial wedge, differentiation, and what is not yet proven.
+- [Product strategy](docs/strategy/product-strategy.md): three stages, commercial milestones and dependencies.
+- [Market and competitive landscape](docs/strategy/market-landscape.md): adjacent categories, substitutes and defensibility.
+- [Commercial model](docs/strategy/commercial-model.md): the buyer, the open-source core and pricing hypotheses.
+- [Evidence and validation](docs/strategy/evidence-and-validation.md): measured results, demonstrations and the validation programme.
+
+## What it is today
 
 Proofline is a local-first CLI and MCP server for coding-agent verification. It gives an agent one task from a JSON contract, checks acceptance criteria independently, scans for forbidden changes, gates commits and pushes through Git hooks, and writes evidence and reports. It does not establish that the contract itself is sufficient or that arbitrary software is correct.
 
@@ -225,7 +251,7 @@ node bin/proofline.mjs gate --ci [--base <previous-main-tip-for-pushes>]
 
 ## Product direction
 
-The Apache-2.0 local CLI and root Action are intended to remain free. The Action is published on [GitHub Marketplace](https://github.com/marketplace/actions/proofline-acceptance-gate). The [distribution ledger](docs/distribution/channels.md) records actual channel status and the remaining owner-only release and publication steps.
+The [roadmap](docs/12-roadmap.md) and [product strategy](docs/strategy/product-strategy.md) describe three stages; only Stage 1, the product documented here, exists today. The Apache-2.0 local CLI and root Action are intended to remain free. The Action is published on [GitHub Marketplace](https://github.com/marketplace/actions/proofline-acceptance-gate). The [distribution ledger](docs/distribution/channels.md) records actual channel status and the remaining owner-only release and publication steps.
 
 **PLANNED, not available:** a hosted GitHub App with managed runners, key management, retention/export controls, and GitHub billing. These are product-direction items only. The hosted app is not implemented or production-ready, and no customer or adoption claims are made.
 

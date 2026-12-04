@@ -4,6 +4,8 @@
 
 Proofline does not currently implement a normalized vendor-adapter/event framework. Current integrations are the agent-independent MCP stdio server, Git hooks, and a Claude Code Stop hook.
 
+Agent neutrality is a strategic direction in the [product strategy](strategy/product-strategy.md): the same contracts and evidence should apply whichever agent does the work. Today that neutrality comes from the CLI and the MCP boundary; a general adapter framework is not implemented.
+
 ### MCP
 
 Start the server with `proofline mcp` or `npm run mcp`. It uses newline-delimited JSON-RPC 2.0 over stdio. [examples/mcp-config.json](../examples/mcp-config.json) shows the configuration shape.
