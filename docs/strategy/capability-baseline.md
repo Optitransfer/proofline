@@ -35,11 +35,11 @@ This page states what Proofline is today, what has been published, and what is o
 
 | Channel | Status | Evidence |
 |---|---|---|
-| npm package `@optitransfer/proofline` | Published | [Distribution ledger](../distribution/channels.md): version, date and registry shasum |
+| npm package `@optitransfer/proofline` | Published | [Distribution ledger](../distribution/channels.md): version, date and registry shasum for `0.2.0` and `0.2.1`; the owner's attestation of `0.2.1` is pending |
 | GitHub Marketplace: Proofline Acceptance Gate | Published | [Distribution ledger](../distribution/channels.md); owner-signed attestation in `docs/distribution/owner-attestation.dsse.json` |
 | Official MCP Registry | Planned | Metadata prepared in `server.json`; not submitted (ledger) |
 | awesome-actions directory | Submitted | Ledger: pull request #1071, awaiting review |
-| Emerging AI Agents list | Submitted | Ledger: pull request #298, awaiting review |
+| Emerging AI Agents list | Published | Ledger: listed in `EMERGING.md` after pull request #298 was merged |
 | Hosted GitHub App | Planned | Ledger; [roadmap](../12-roadmap.md) |
 
 ## Planned, not implemented

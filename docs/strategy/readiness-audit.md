@@ -59,7 +59,7 @@ In this audit:
 | Category clarity | Stated on the README's first screen and in the strategy pages |
 | Documentation consistency | Reconciled: status claims agree with the ledger and the code |
 | Differentiation | Articulated; the moat is a hypothesis |
-| Distribution | npm and GitHub Marketplace published; two directory submissions awaiting review |
+| Distribution | npm and GitHub Marketplace published; listed in the Emerging AI Agents list; one directory submission awaiting review |
 | Security maturity | Limitations documented honestly; hardening needed before enterprise use |
 | Customer validation | Not demonstrated |
 | Commercial model | Defined as testable hypotheses; unvalidated |
