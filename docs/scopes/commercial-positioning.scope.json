@@ -1,0 +1,736 @@
+{
+  "schema": "proofline-scope/1",
+  "prefix": "PL-COM",
+  "pad": 2,
+  "proposal": {
+    "about": "Commercial positioning and documentation consistency: present Proofline as independent assurance infrastructure for autonomous software, with coding-agent verification as the current product and entry point, and make every status claim agree with the distribution ledger and the code. Documentation only; no source, test, workflow, contract-mechanics or architecture changes.",
+    "proposed_by": "mgillr"
+  },
+  "defaults": {
+    "phase": "implement",
+    "owner": "lane-biz",
+    "stop_rules": [
+      "If a criterion cannot pass without weakening a rule, widening a bypass list, or signing with a key that is not the owner's: STOP and report. Never mark a boundary criterion passed by hand.",
+      "If the environment a criterion needs is missing (repository admin, the owner key, a container runtime, OIDC): report BLOCKED with the exact missing item.",
+      "Documentation and positioning only: never change src/, bin/, test/, hooks/, examples/, .github/, action.yml, proofline.json, proofline.json.sig, guard/ or an approval marker. A code change that turns out to be needed is reported BLOCKED with file:line, never made here.",
+      "Status follows evidence: a capability is called implemented, published or submitted only where the code, docs/distribution/channels.md or an owner-signed attestation shows it; everything else is labelled planned or hypothesis. No customer, revenue, adoption, production-readiness or enterprise-reliability claim without a gated task behind it.",
+      "Version numbers are not changed here (PL-REL-021 owns them), and no new hard-coded version statement is added; point to the distribution ledger instead.",
+      "An external statistic, report or quotation is cited only after its source was opened and read; a source that cannot be confirmed is dropped, not paraphrased."
+    ]
+  },
+  "append": {
+    "criteria": [
+      {
+        "statement": "No marketing superlatives in the README, policies or docs",
+        "cmd": "! grep -rniE 'revolutionary|game[- ]chang|world[- ]class|cutting[- ]edge|unprecedented|seamless|next[- ]gen|paradigm shift|supercharg|groundbreaking|best[- ]in[- ]class|unlock(s|ing)? the (power|potential)' README.md SECURITY.md CONTRIBUTING.md docs --include=*.md",
+        "expect_exit": 0
+      },
+      {
+        "statement": "Every relative link in the README, policies and docs resolves",
+        "cmd": "for f in README.md CONTRIBUTING.md SECURITY.md docs/*.md docs/integrations/*.md docs/strategy/*.md; do [ -e \"$f\" ] || continue; d=$(dirname \"$f\"); grep -oE '\\]\\([^)]+\\)' \"$f\" | sed -E 's/^\\]\\(//; s/\\)$//; s/#.*//; s/ .*//' | grep -vE '^(https?:|mailto:|$)' | while read -r p; do [ -e \"$d/$p\" ] || { echo \"broken: $f -> $p\"; exit 1; }; done || exit 1; done",
+        "expect_exit": 0
+      },
+      "scope",
+      "pushed"
+    ]
+  },
+  "tasks": [
+    {
+      "n": 1,
+      "title": "Every status claim agrees with the distribution ledger and the code",
+      "description": [
+        "The README and docs/distribution/channels.md record the root Action v0.2.0 on GitHub Marketplace and npm 0.2.0 as published on 2026-12-01, while CONTRIBUTING.md and docs 01, 04, 08, 10, 11, 12, 13 and integrations/github.md still call the Action planned or unpublished;",
+        "docs/01-scope.md and docs/10-conformance.md call 0.2.0 a prerelease or release candidate and docs/releases.md is headed as one; docs/04-architecture.md says the MCP server has nine tools where it serves eleven.",
+        "SECURITY.md lists design priorities (default secret redaction, a configured command policy, adapter validation) so that they read as current behavior, while docs/09-security.md states that contract commands run through bash with the user's permissions, that there is no general command allowlist and that captured output is not automatically secret-redacted.",
+        "Correct each statement to match the ledger and the code, and restructure SECURITY.md into implemented controls, known limitations, and design principles that are not all implemented. The hosted GitHub App stays planned."
+      ],
+      "scope": [
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "docs/*.md",
+        "docs/integrations/**"
+      ],
+      "acceptance": [
+        {
+          "statement": "No document calls the root Action planned or unpublished, contradicting the distribution ledger",
+          "cmd": "! grep -rniE '(reusable|root)[^|]{0,40}Action[^|.;]{0,40}(\\*\\*PLANNED\\*\\*|is planned|are planned|not (currently )?(shipped|published))|planned reusable|future reusable Action|No (root Action package|Marketplace (publication|release))|not published on GitHub Marketplace' README.md CONTRIBUTING.md SECURITY.md docs --include=*.md",
+          "expect_exit": 0
+        },
+        {
+          "statement": "No document calls 0.2.0 a prerelease or a release candidate",
+          "cmd": "! grep -rniE '0\\.2\\.0. (prerelease|release candidate)|current release candidate|^## 0\\.2\\.0 release candidate' README.md CONTRIBUTING.md docs --include=*.md",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The architecture page no longer says the MCP server has nine tools",
+          "cmd": "! grep -qi 'nine tools' docs/04-architecture.md",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The architecture page states the eleven tools the server lists",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/04-architecture.md",
+            "pattern": "eleven tools",
+            "must": "present",
+            "flags": "i"
+          }
+        },
+        {
+          "statement": "SECURITY.md has an implemented-controls section",
+          "verifier": {
+            "type": "grep",
+            "file": "SECURITY.md",
+            "pattern": "^## Implemented controls",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "SECURITY.md has a known-limitations section",
+          "verifier": {
+            "type": "grep",
+            "file": "SECURITY.md",
+            "pattern": "^## Known limitations",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "SECURITY.md states there is no general command allowlist",
+          "verifier": {
+            "type": "grep",
+            "file": "SECURITY.md",
+            "pattern": "no general command allowlist",
+            "must": "present",
+            "flags": "i"
+          }
+        },
+        {
+          "statement": "SECURITY.md states captured output is not automatically secret-redacted",
+          "verifier": {
+            "type": "grep",
+            "file": "SECURITY.md",
+            "pattern": "not automatically secret-redacted",
+            "must": "present",
+            "flags": "i"
+          }
+        },
+        {
+          "statement": "SECURITY.md labels its principles as design principles, not current behavior",
+          "verifier": {
+            "type": "grep",
+            "file": "SECURITY.md",
+            "pattern": "^## Design principles",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "The old design-priorities heading that read as current behavior is gone",
+          "cmd": "! grep -q '^## Security design priorities' SECURITY.md",
+          "expect_exit": 0
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "title": "Capability baseline: one page for what exists, what is published and what is planned",
+      "depends_on": [
+        1
+      ],
+      "description": [
+        "Add docs/strategy/capability-baseline.md: one table of Proofline's capabilities, each with a status from a fixed vocabulary (Implemented, Published, Submitted, Planned, Hypothesis) and the evidence for that status: the source file, test, ledger row or signed attestation.",
+        "Include the security limitations from docs/09-security.md and the commercial facts not yet established (customers, revenue, paid pilots).",
+        "Every strategy page links here instead of restating status, so a reader never has to work out which version of the product story is accurate."
+      ],
+      "scope": [
+        "docs/strategy/capability-baseline.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The capability baseline exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/capability-baseline.md"
+          }
+        },
+        {
+          "statement": "It lists implemented capabilities",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "\\|\\s*Implemented\\s*\\|",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It lists published distribution channels",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "\\|\\s*Published\\s*\\|",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It lists planned capabilities",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "\\|\\s*Planned\\s*\\|",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It labels unproven commercial statements as hypotheses",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "\\|\\s*Hypothesis\\s*\\|",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It cites the distribution ledger as evidence",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "distribution/channels\\.md",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It cites the security limitations",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "09-security\\.md",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It has a known-limitations section",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/capability-baseline.md",
+            "pattern": "^## Known limitations",
+            "must": "present",
+            "flags": "m"
+          }
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "title": "Vision and investment thesis",
+      "depends_on": [
+        2
+      ],
+      "description": [
+        "Add docs/strategy/vision.md and docs/strategy/investment-thesis.md.",
+        "The vision sets out three horizons (AI-assisted development; autonomous software delivery; continuously evolving software) and why independent assurance, separate from the agent doing the work, matters more at each one.",
+        "The thesis covers why now, the problem agent autonomy creates, coding-agent verification as the initial wedge, the expansion path, differentiation, the business model in outline, and what is not yet proven.",
+        "Both link to the capability baseline for what exists today and never describe a planned capability as shipped. No literal long-range market-size forecast."
+      ],
+      "scope": [
+        "docs/strategy/vision.md",
+        "docs/strategy/investment-thesis.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The vision exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/vision.md"
+          }
+        },
+        {
+          "statement": "The investment thesis exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/investment-thesis.md"
+          }
+        },
+        {
+          "statement": "The vision sets out all three horizons",
+          "cmd": "for s in 'Horizon 1' 'Horizon 2' 'Horizon 3'; do grep -qi \"$s\" docs/strategy/vision.md || { echo \"missing: $s\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The vision points to the capability baseline for what exists today",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/vision.md",
+            "pattern": "capability-baseline\\.md",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "The thesis answers why now",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/investment-thesis.md",
+            "pattern": "^## Why now",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "The thesis states what is not yet proven",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/investment-thesis.md",
+            "pattern": "^## What is not yet proven",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "The thesis lists its sources",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/investment-thesis.md",
+            "pattern": "^## Sources",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "The thesis points to the capability baseline for what exists today",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/investment-thesis.md",
+            "pattern": "capability-baseline\\.md",
+            "must": "present"
+          }
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "title": "Product strategy and a roadmap in three stages",
+      "depends_on": [
+        3
+      ],
+      "description": [
+        "Add docs/strategy/product-strategy.md and restructure docs/12-roadmap.md around three stages: Stage 1, the current product (independent verification of coding-agent work: CLI, MCP, owner-signed contracts, Git hooks, the Action, evidence and receipts);",
+        "Stage 2, enterprise assurance for autonomous software delivery; Stage 3, assurance across continuously evolving systems. Stages 2 and 3 are stated as directions, not current capabilities.",
+        "The strategy page names commercial milestones and the dependencies between stages, including the existing PL-SEED tasks. The roadmap keeps its existing facts: the implemented baseline and the planned hosted GitHub App."
+      ],
+      "scope": [
+        "docs/strategy/product-strategy.md",
+        "docs/12-roadmap.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The product strategy exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/product-strategy.md"
+          }
+        },
+        {
+          "statement": "The product strategy describes all three stages",
+          "cmd": "for s in 'Stage 1' 'Stage 2' 'Stage 3'; do grep -qi \"$s\" docs/strategy/product-strategy.md || { echo \"missing: $s\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The product strategy names commercial milestones",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/product-strategy.md",
+            "pattern": "^## Commercial milestones",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "The product strategy names the dependencies between stages",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/product-strategy.md",
+            "pattern": "^## Dependencies",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "The roadmap is organized in the same three stages",
+          "cmd": "for s in 'Stage 1' 'Stage 2' 'Stage 3'; do grep -qi \"$s\" docs/12-roadmap.md || { echo \"missing: $s\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The roadmap says the later stages are not current capabilities",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/12-roadmap.md",
+            "pattern": "not current capabilities",
+            "must": "present",
+            "flags": "i"
+          }
+        },
+        {
+          "statement": "The roadmap keeps the hosted GitHub App as planned",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/12-roadmap.md",
+            "pattern": "hosted GitHub App",
+            "must": "present",
+            "flags": "i"
+          }
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "title": "Market and competitive landscape",
+      "depends_on": [
+        4
+      ],
+      "description": [
+        "Add docs/strategy/market-landscape.md. For CI/CD, testing, agent evaluation, observability, software supply-chain security and agent governance, state the question each answers and the different question Proofline answers; Proofline complements them and replaces none.",
+        "Cover the buyer problem, likely substitutes (including doing nothing and in-house scripts), market-entry logic, and defensibility, with the moat stated as a hypothesis: a portable assurance contract, independent verification, evidence provenance, interoperability across agents, and an accumulated assurance history."
+      ],
+      "scope": [
+        "docs/strategy/market-landscape.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The market landscape exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/market-landscape.md"
+          }
+        },
+        {
+          "statement": "It covers each adjacent category",
+          "cmd": "for s in 'CI/CD' 'Testing' 'Agent evaluation' 'Observability' 'supply-chain' 'Agent governance'; do grep -qi \"$s\" docs/strategy/market-landscape.md || { echo \"missing: $s\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "It names substitutes",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/market-landscape.md",
+            "pattern": "^## Substitutes",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It has a defensibility section",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/market-landscape.md",
+            "pattern": "^## Defensibility",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It states the moat as a hypothesis",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/market-landscape.md",
+            "pattern": "hypothes",
+            "must": "present",
+            "flags": "i"
+          }
+        },
+        {
+          "statement": "It never claims to replace an adjacent category",
+          "cmd": "! grep -qiE 'replaces? (CI|testing|observability|code review|agent evaluation)' docs/strategy/market-landscape.md",
+          "expect_exit": 0
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "title": "Commercial model",
+      "depends_on": [
+        5
+      ],
+      "description": [
+        "Add docs/strategy/commercial-model.md: the buyer and purchasing rationale, the Apache-2.0 open-source core that stays free, a possible enterprise offering (organization-wide policy, managed verification, evidence retention and audit export, administration), the deployment model (local-first as a deployment advantage), and pricing hypotheses, including usage- or verification-volume-based options against per-seat pricing.",
+        "Each hypothesis names how it is tested, tied to PL-SEED-01 to PL-SEED-03. Nothing here is a price list or a revenue claim."
+      ],
+      "scope": [
+        "docs/strategy/commercial-model.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The commercial model exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/commercial-model.md"
+          }
+        },
+        {
+          "statement": "It names the buyer",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/commercial-model.md",
+            "pattern": "^## Buyer",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It describes the open-source core",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/commercial-model.md",
+            "pattern": "^## Open-source core",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It states pricing as hypotheses",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/commercial-model.md",
+            "pattern": "^## Pricing hypotheses",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It says how each hypothesis is tested",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/commercial-model.md",
+            "pattern": "^## How each hypothesis is tested",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It ties the tests to the PL-SEED validation tasks",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/commercial-model.md",
+            "pattern": "PL-SEED-0[1-3]",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It keeps the Apache-2.0 core",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/commercial-model.md",
+            "pattern": "Apache-2\\.0",
+            "must": "present"
+          }
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "title": "Evidence and validation package",
+      "depends_on": [
+        6
+      ],
+      "description": [
+        "Add docs/strategy/evidence-and-validation.md, which separates measured results, reproducible demonstrations (each with its command and what it proves and does not prove), technical claims backed by tests, hypotheses, and unvalidated commercial assumptions.",
+        "It builds on docs/14-metrics.md and docs/10-conformance.md, cites npm run demo, and makes the metrics framework the basis of a public validation programme. docs/10-conformance.md links the package. No result is reported that was not measured."
+      ],
+      "scope": [
+        "docs/strategy/evidence-and-validation.md",
+        "docs/10-conformance.md",
+        "docs/14-metrics.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The evidence package exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/evidence-and-validation.md"
+          }
+        },
+        {
+          "statement": "It separates the five kinds of evidence",
+          "cmd": "for s in '## Measured results' '## Reproducible demonstrations' '## Technical claims' '## Hypotheses' '## Unvalidated commercial assumptions'; do grep -qi \"$s\" docs/strategy/evidence-and-validation.md || { echo \"missing: $s\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "It builds on the metrics framework",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/evidence-and-validation.md",
+            "pattern": "14-metrics\\.md",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "It cites the reproducible demo",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/evidence-and-validation.md",
+            "pattern": "npm run demo",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "The demo it cites runs and ends FAIL then PASS",
+          "cmd": "npm run demo 2>&1 | grep -q 'Demo OK: FAIL then PASS'",
+          "expect_exit": 0,
+          "timeout_s": 300
+        },
+        {
+          "statement": "The conformance page links the evidence package",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/10-conformance.md",
+            "pattern": "evidence-and-validation\\.md",
+            "must": "present"
+          }
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "title": "README, documentation index and package description lead with the category",
+      "depends_on": [
+        7
+      ],
+      "description": [
+        "Rewrite the README opening so its first screen states the category (independent assurance infrastructure for autonomous software), the problem, why it matters as agents gain autonomy, and what the product does today, with links to the strategy pages.",
+        "All technical content stays below the opening: install, golden path, contracts, verifiers, CLI, MCP, receipts and limitations.",
+        "Add a strategy section to docs/00-index.md, and give docs/01-scope.md, docs/04-architecture.md, docs/08-adapters.md and docs/13-interdependencies.md a short paragraph placing the current implementation in the wider proposition, without claiming a general adapter framework or runtime authorization.",
+        "In package.json change the description only."
+      ],
+      "scope": [
+        "README.md",
+        "package.json",
+        "docs/00-index.md",
+        "docs/01-scope.md",
+        "docs/04-architecture.md",
+        "docs/08-adapters.md",
+        "docs/13-interdependencies.md"
+      ],
+      "acceptance": [
+        {
+          "statement": "The README's first screen names the assurance category",
+          "cmd": "head -n 12 README.md | grep -qi 'assurance'",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The README links every strategy page",
+          "cmd": "for f in capability-baseline vision investment-thesis product-strategy market-landscape commercial-model evidence-and-validation; do grep -q \"docs/strategy/$f.md\" README.md || { echo \"missing: $f\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The documentation index has the strategy pages",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/00-index.md",
+            "pattern": "strategy/vision\\.md",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "Scope, architecture, adapters and interdependencies pages link the strategy",
+          "cmd": "for f in docs/01-scope.md docs/04-architecture.md docs/08-adapters.md docs/13-interdependencies.md; do grep -q 'strategy/' \"$f\" || { echo \"missing: $f\"; exit 1; }; done",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The package description names the assurance category",
+          "verifier": {
+            "type": "grep",
+            "file": "package.json",
+            "pattern": "\\\"description\\\": \\\"[^\\\"]*assurance",
+            "must": "present",
+            "flags": "i"
+          }
+        },
+        {
+          "statement": "The README keeps the golden path the release test reads",
+          "cmd": "grep -q '^## Golden path' README.md && grep -q 'writes a generic feature proposal' README.md",
+          "expect_exit": 0
+        },
+        {
+          "statement": "Full suite exits 0",
+          "cmd": "npm test",
+          "expect_exit": 0,
+          "timeout_s": 900
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "title": "Final independent audit of the default branch",
+      "depends_on": [
+        8
+      ],
+      "description": [
+        "With PL-COM-01 to PL-COM-08 on main, re-read the README, policies, docs and strategy pages as they are on main and check each against the capability baseline, the distribution ledger and the code.",
+        "Record in docs/strategy/readiness-audit.md the checks run, what was found and corrected, the remaining risks (security hardening, no customer validation yet, a commercial model unvalidated until PL-SEED results exist) and a qualitative readiness assessment that is not an investor valuation. Corrections found here are made within this task's scope and listed."
+      ],
+      "scope": [
+        "docs/strategy/**",
+        "README.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "docs/*.md",
+        "docs/integrations/**"
+      ],
+      "acceptance": [
+        {
+          "statement": "The readiness audit exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "docs/strategy/readiness-audit.md"
+          }
+        },
+        {
+          "statement": "It lists the checks run",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/readiness-audit.md",
+            "pattern": "^## Checks run",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It states the remaining risks",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/readiness-audit.md",
+            "pattern": "^## Remaining risks",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "It gives a readiness assessment",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/strategy/readiness-audit.md",
+            "pattern": "^## Readiness",
+            "must": "present",
+            "flags": "m"
+          }
+        },
+        {
+          "statement": "No document calls the root Action planned or unpublished",
+          "cmd": "! grep -rniE '(reusable|root)[^|]{0,40}Action[^|.;]{0,40}(\\*\\*PLANNED\\*\\*|is planned|are planned|not (currently )?(shipped|published))|planned reusable|future reusable Action|No (root Action package|Marketplace (publication|release))|not published on GitHub Marketplace' README.md CONTRIBUTING.md SECURITY.md docs --include=*.md",
+          "expect_exit": 0
+        },
+        {
+          "statement": "No document calls 0.2.0 a prerelease or a release candidate",
+          "cmd": "! grep -rniE '0\\.2\\.0. (prerelease|release candidate)|current release candidate|^## 0\\.2\\.0 release candidate' README.md CONTRIBUTING.md docs --include=*.md",
+          "expect_exit": 0
+        },
+        {
+          "statement": "Full suite exits 0",
+          "cmd": "npm test",
+          "expect_exit": 0,
+          "timeout_s": 900
+        }
+      ]
+    }
+  ]
+}
