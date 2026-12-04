@@ -180,21 +180,18 @@
     },
     {
       "n": 6,
-      "title": "contract propose stores an approvable proposal with a reproducible hash",
+      "title": "contract propose prints the same hash for the same contract",
       "description": [
-        "src/signature.mjs proposeContract hashes a `diff -u` of HEAD's proofline.json against the working copy. The diff header carries a temporary file name and a time, so each run over the same bytes prints a different hash (measured 2026-12-04: 0d39d1b8... and 6bb1f08f... for identical bytes), and it writes proposals/<hash>.diff, which contract approve never reads: approve reads proposals/<sha256 of the whole contract>.",
-        "Make proposeContract store the working contract's bytes as proposals/<sha256 of those bytes>, the form plan --by human already writes, and print that hash, so the same bytes always give the same hash and approve can apply them. proofline.json is still never changed by propose."
+        "src/signature.mjs proposeContract runs `diff -u` on two temporary files and hashes the output. The diff header carries those file names (with the process id) and their times, so each run over the same bytes prints a different hash (measured 2026-12-04: 0d39d1b8... and 6bb1f08f... for identical bytes), and a reviewer cannot reproduce the hash of the diff in a sign PR.",
+        "Label the diff header with fixed names (a/proofline.json, b/proofline.json) and no times, so the same HEAD and working contract always give the same diff and hash. The diff stays the review artifact docs/DECOMPOSITION.md describes; proofline.json is still never changed by propose, and test/contract_propose.test.mjs keeps passing unchanged."
       ],
       "scope": [
         "src/**",
-        "bin/**",
-        "test/**",
-        "README.md",
-        "docs/**"
+        "test/**"
       ],
       "acceptance": [
         {
-          "statement": "Two runs of contract propose over the same working contract print the same hash, equal to the sha256 of those bytes; proposals/<hash> holds the bytes and proofline.json is unchanged (fails on the base, passes now)",
+          "statement": "Two separate runs of contract propose over the same working contract print the same hash, and the diff header names a/proofline.json and b/proofline.json (fails on the base, passes now)",
           "verifier": {
             "type": "test_red_green",
             "test_file": "test/contract_propose_hash.test.mjs",
