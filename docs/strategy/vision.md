@@ -48,7 +48,7 @@ Proofline implements the second and fourth of these for contract-defined tasks: 
 
 ## What Proofline is not
 
-Proofline is not an agent, a model or an orchestration framework, and it does not call a model. It does not replace CI, tests, code review or observability; it uses their outputs and adds a separate decision about acceptance. It does not prove that software is correct: verification is only as strong as the criteria the owner approved.
+Proofline is not an agent, a model or an orchestration framework, and it does not call a model. It complements CI, tests, code review and observability: it uses their outputs and adds a separate decision about acceptance, as the [market and competitive landscape](market-landscape.md) sets out. It does not prove that software is correct: verification is only as strong as the criteria the owner approved.
 
 ## Where this leads
 

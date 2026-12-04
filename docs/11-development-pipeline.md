@@ -33,7 +33,7 @@ npm test
 
 `--ci` uses the contract's `ci.tasks` list and skips `pushed` criteria. If that list is empty, the command validates the contract instead of running task gates. The previous-tip base prevents a fresh push checkout from passing diff-based checks against an empty diff.
 
-Documentation uploaded as an artifact is not itself software verification. This repository workflow is also not a published reusable GitHub Action or an L2 receipt attestation service.
+Documentation uploaded as an artifact is not itself software verification. This repository workflow is the self-gate, separate from the published root Action (`action.yml`), and it is not an L2 receipt attestation service.
 
 ## Review and release discipline
 

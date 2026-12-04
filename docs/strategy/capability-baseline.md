@@ -1,6 +1,6 @@
 # Capability baseline
 
-This page states what Proofline is today, what has been published, and what is only planned or hypothesized. The other strategy pages link here instead of restating status. If this page and another document disagree, the evidence column decides, and the disagreement is a documentation bug.
+This page states what Proofline is today, what has been published, and what is only planned or hypothesized. The other strategy pages link here instead of restating status. If this page and another document disagree, the evidence column decides, and the disagreement is a documentation bug. The [evidence and validation package](evidence-and-validation.md) records what has been measured.
 
 | Status | Meaning |
 |---|---|

@@ -19,7 +19,7 @@ The purchasing rationale, also a hypothesis, has four parts:
 
 The CLI, the MCP server and the root Action are, and are intended to remain, free under Apache-2.0. The core is open for three reasons:
 
-- **Adoption.** Developers can install it in minutes, with no account, and through channels they already use (npm and GitHub Marketplace).
+- **Adoption.** Developers can install it without an account, through channels they already use: npm and GitHub Marketplace.
 - **Trust.** Anyone can inspect how a decision is reached. An assurance layer whose logic cannot be read is a harder sell.
 - **Local-first deployment.** The engine runs next to the code, so the customer keeps its source, execution authority and evidence custody. This is a deployment advantage, not a limitation: no code has to leave the customer's environment.
 

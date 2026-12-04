@@ -10,7 +10,7 @@ This page describes how the current product could grow into a commercial infrast
 
 **Commercial purpose.** Developer adoption through free Apache-2.0 distribution (npm and GitHub Marketplace), real-world use, and the evidence needed to validate the customer profile. Stage 1 is not expected to produce revenue.
 
-**Work that completes Stage 1** is already in the contract: the next patch release (`PL-REL-021`), submission of the prepared MCP Registry metadata, customer-profile interviews (`PL-SEED-01`) and a pull-request check validated with design partners (`PL-SEED-02`).
+**Work that completes Stage 1:** the next patch release (contract task `PL-REL-021`), submission of the prepared MCP Registry metadata (the open step of the [0.2.0 release checklist](../releases.md)), customer-profile interviews (`PL-SEED-01`) and a pull-request check validated with design partners (`PL-SEED-02`).
 
 ## Stage 2: enterprise assurance for autonomous software delivery (planned)
 

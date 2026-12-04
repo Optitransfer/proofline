@@ -26,7 +26,7 @@ Status annotations below mean **Current** (implemented in the described form), *
 | REQ-016 | MUST | **Future:** no rich exception record with actor, rationale, scope, and timestamp. Approval markers and owner signatures are narrower contract-change controls. |
 | REQ-017 | SHOULD | **Current:** base/head selection, base-relative diffs, red-green worktrees, and fresh-clone safeguards exist. |
 | REQ-018 | SHOULD | **Partial:** signed receipts support offline verification and optional recomputation; general report replay/export is not implemented. |
-| REQ-019 | SHOULD | **Future:** no general adapter-event contract. The current integration surface is the CLI/MCP tool set, with compatibility still at a prerelease version. |
+| REQ-019 | SHOULD | **Future:** no general adapter-event contract. The current integration surface is the CLI/MCP tool set, with compatibility still at a pre-1.0 version. |
 | REQ-020 | COULD | **Partial:** explicit `--vault` can attach a local HiveVault digest and note; it cannot satisfy task checks. |
 
 ## Non-functional requirements

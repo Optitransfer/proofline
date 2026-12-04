@@ -23,7 +23,7 @@ Agent-written changes usually leave three gaps:
 2. **Verification.** Did it do it? Usually the evidence is the agent's own tests and its own summary.
 3. **Evidence.** Can anyone check the decision later? Usually there are chat logs and a CI status, neither tied to agreed acceptance criteria.
 
-Neighboring tools answer different questions. CI reports whether the configured pipeline passed; tests report whether tests pass; agent evaluations measure how capable an agent is in general; observability records what happened. None of them, by default, decides whether a specific delivery met terms its owner approved in advance.
+Neighboring tools answer different questions. CI reports whether the configured pipeline passed; tests report whether tests pass; agent evaluations measure how capable an agent is in general; observability records what happened. None of them, by default, decides whether a specific delivery met terms its owner approved in advance. The [market and competitive landscape](market-landscape.md) compares each category in detail.
 
 ## The initial wedge
 
@@ -31,12 +31,12 @@ The entry point is coding-agent verification in Git repositories:
 
 - **The pain is daily** for teams that already use coding agents.
 - **The inputs already exist.** Revisions, tests and CI are in place; Proofline adds the contract and the independent decision without moving code or execution anywhere.
-- **Adoption is light:** a development dependency and one workflow step. The CLI and the root Action are free under Apache-2.0.
+- **Adoption is light:** two development dependencies locally, or one workflow step with the root Action. Both are free under Apache-2.0.
 - **Distribution is in place.** The npm package and the GitHub Marketplace Action are published, as the [distribution ledger](../distribution/channels.md) records.
 
 ## Expansion path
 
-Each step below is a direction, not a current capability:
+Each step below is a direction, not a current capability; the [product strategy](product-strategy.md) sets out the stages, milestones and dependencies:
 
 - **From one repository to an organization:** shared assurance policy, managed verification, evidence retention, audit export and administration.
 - **From one agent to many:** one contract and evidence model across agents, models and tools, including agents that delegate to other agents.
@@ -55,9 +55,11 @@ A durable competitive moat is not established. The defensibility hypothesis is t
 
 ## Business model in outline
 
-The open-source core stays free. The revenue hypotheses are paid organizational assurance (managed verification, policy, evidence retention and audit, administration) and pricing tied to verified work or verification volume rather than seats, because agent work reduces the number of people involved in each change. All of these are hypotheses to test, not a price list.
+The open-source core stays free. The revenue hypotheses are paid organizational assurance (managed verification, policy, evidence retention and audit, administration) and pricing tied to verified work or verification volume rather than seats, because agent work reduces the number of people involved in each change. All of these are hypotheses to test, not a price list; the [commercial model](commercial-model.md) states how each is tested.
 
 ## What is not yet proven
+
+The [evidence and validation package](evidence-and-validation.md) separates what has been measured from what is only hypothesized.
 
 - **Demand.** No customer interviews have been run yet (`PL-SEED-01`). There are no customers, no revenue and no paid pilots.
 - **Willingness to pay** is untested (`PL-SEED-03`).
