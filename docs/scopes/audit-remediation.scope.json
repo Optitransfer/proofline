@@ -17,7 +17,12 @@
   },
   "append": {
     "criteria": [
-      { "statement": "Full suite exits 0, nothing hung", "cmd": "npm test", "expect_exit": 0, "timeout_s": 1800 },
+      {
+        "statement": "Full suite exits 0, nothing hung",
+        "cmd": "npm test",
+        "expect_exit": 0,
+        "timeout_s": 1800
+      },
       "scope",
       "pushed"
     ]
@@ -30,10 +35,28 @@
         "src/mcp.mjs:31 answers initialize with serverInfo { name: 'proofline', version: '0.1.0' }, a literal that was never updated: the published 0.2.1 reports 0.1.0 to every MCP client, and server.json and package.json say otherwise.",
         "Read the version from the package's own package.json, as bin/proofline.mjs:24 does for --version, so serverInfo.version always equals the package version."
       ],
-      "scope": ["src/mcp.mjs", "test/**"],
+      "scope": [
+        "src/mcp.mjs",
+        "test/**"
+      ],
       "acceptance": [
-        { "statement": "initialize returns serverInfo.version equal to package.json's version (fails on the base, passes now)", "verifier": { "type": "test_red_green", "test_file": "test/mcp_server_version.test.mjs", "cmd": "node --test {test}" } },
-        { "statement": "No hard-coded server version remains", "verifier": { "type": "grep", "file": "src/mcp.mjs", "pattern": "version: '0\\.1\\.0'", "must": "absent" } }
+        {
+          "statement": "initialize returns serverInfo.version equal to package.json's version (fails on the base, passes now)",
+          "verifier": {
+            "type": "test_red_green",
+            "test_file": "test/mcp_server_version.test.mjs",
+            "cmd": "node --test {test}"
+          }
+        },
+        {
+          "statement": "No hard-coded server version remains",
+          "verifier": {
+            "type": "grep",
+            "file": "src/mcp.mjs",
+            "pattern": "version: '0\\.1\\.0'",
+            "must": "absent"
+          }
+        }
       ]
     },
     {
@@ -43,11 +66,34 @@
         "README.md pins the root Action to 74f80ce849e2bdc63c6cfee91ee73f65891142a7 (the PL-PROD-01 commit), while docs/integrations/github.md and docs/distribution/channels.md name the published release v0.2.0 at 073d7f6eed6bdebe5659795d005e5ff1f357ba23.",
         "docs/integrations/github.md also says 'When a stable release is available', although v0.2.0 is published. Pin the README example to the published release's full SHA and replace the obsolete sentence with how to move to a newer reviewed release."
       ],
-      "scope": ["README.md", "docs/integrations/**"],
+      "scope": [
+        "README.md",
+        "docs/integrations/**"
+      ],
       "acceptance": [
-        { "statement": "No document pins the Action to the unreleased commit 74f80ce", "cmd": "! grep -rn 'Optitransfer/proofline@74f80ce' README.md docs", "expect_exit": 0 },
-        { "statement": "The README example pins the published v0.2.0 release by full SHA", "verifier": { "type": "grep", "file": "README.md", "pattern": "Optitransfer/proofline@073d7f6eed6bdebe5659795d005e5ff1f357ba23", "must": "present" } },
-        { "statement": "The integration guide no longer says a stable release is pending", "verifier": { "type": "grep", "file": "docs/integrations/github.md", "pattern": "When a stable release is available", "must": "absent" } }
+        {
+          "statement": "No document pins the Action to the unreleased commit 74f80ce",
+          "cmd": "! grep -rn 'Optitransfer/proofline@74f80ce' README.md docs",
+          "expect_exit": 0
+        },
+        {
+          "statement": "The README example pins the published v0.2.0 release by full SHA",
+          "verifier": {
+            "type": "grep",
+            "file": "README.md",
+            "pattern": "Optitransfer/proofline@073d7f6eed6bdebe5659795d005e5ff1f357ba23",
+            "must": "present"
+          }
+        },
+        {
+          "statement": "The integration guide no longer says a stable release is pending",
+          "verifier": {
+            "type": "grep",
+            "file": "docs/integrations/github.md",
+            "pattern": "When a stable release is available",
+            "must": "absent"
+          }
+        }
       ]
     },
     {
@@ -55,11 +101,21 @@
       "title": "A module missing on the base is inconclusive, never red",
       "description": [
         "Issue #36, narrowed: test_red_green (src/checks.mjs, around line 178) runs a setup command in the base worktree only when the criterion names one. Without it the base worktree has no node_modules, a test that imports a dependency fails with ERR_MODULE_NOT_FOUND, and that environmental failure is counted as red: false evidence that the change was needed.",
-        "Make both runs see the same dependencies (install from the commit's lockfile with npm ci --ignore-scripts when the worktree has a lockfile and no node_modules, as the pushed-commit gate already does), and treat a bare-specifier module-not-found in the red run as status error with the reason, never as red. PL-17's dependency closure remains the full design; this task removes the false red."
+        "Make both runs see the same dependencies (the base worktree links the current tree's node_modules, as PL-17 has the base use the head's closure), and treat a bare-specifier module-not-found in the red run as status error with the reason, never as red. A missing relative file stays a real red. PL-17's dependency closure remains the full design; this task removes the false red."
       ],
-      "scope": ["src/**", "test/**"],
+      "scope": [
+        "src/**",
+        "test/**"
+      ],
       "acceptance": [
-        { "statement": "With a locked dependency the base worktree does not have installed, the red run fails only on the behaviour; an unresolvable bare import on the base gives status error (inconclusive), never red (fails on the base, passes now)", "verifier": { "type": "test_red_green", "test_file": "test/red_green_missing_module.test.mjs", "cmd": "node --test {test}" } }
+        {
+          "statement": "With a locked dependency the base worktree does not have installed, the red run fails only on the behaviour; an unresolvable bare import on the base gives status error (inconclusive), never red (fails on the base, passes now)",
+          "verifier": {
+            "type": "test_red_green",
+            "test_file": "test/red_green_missing_module.test.mjs",
+            "cmd": "node --test {test}"
+          }
+        }
       ]
     },
     {
@@ -67,12 +123,34 @@
       "title": "The push gate takes its base from the pushed commit, not the clone's log",
       "description": [
         "src/index.mjs gateAtCommit (around line 486) takes the base from E.latestStart(root, id), the clone's own .proofline log, so two clones can judge one commit against different bases. Seen on 2026-12-04: a clone whose log held an unrelated start record gated a release commit against the wrong base.",
-        "Take the base from the pushed commit: a Proofline-Base trailer that is an ancestor of it, else its first parent; never the log. This is the base part of PL-17 item 3; the rest of PL-17 stays open."
+        "Take the base from the pushed commit: a Proofline-Base trailer that is an ancestor of it, else its first parent; never the log. This is the base part of PL-17 item 3; the rest of PL-17 stays open.",
+        "test/hook_base_repin.test.mjs is the one existing test whose expectation changes, by this task: a re-pin with next --base still moves the base verify and gate use in that clone, and the push refusal names the pushed commit's parent instead of the logged pin. No assertion is removed. AGENTS.md says how the hook picks the base."
       ],
-      "scope": ["src/**", "test/**", "docs/**", "README.md", "AGENTS.md"],
+      "scope": [
+        "src/**",
+        "test/**",
+        "docs/**",
+        "README.md",
+        "AGENTS.md"
+      ],
       "acceptance": [
-        { "statement": "Two clones with different .proofline logs give the same base and the same decision for one pushed commit; a trailer that is not an ancestor is refused (fails on the base, passes now)", "verifier": { "type": "test_red_green", "test_file": "test/push_base_from_commit.test.mjs", "cmd": "node --test {test}" } },
-        { "statement": "gateAtCommit no longer reads the base from the clone's log", "verifier": { "type": "grep", "file": "src/index.mjs", "pattern": "latestStart\\(root, id\\)", "must": "absent" } }
+        {
+          "statement": "Two clones with different .proofline logs give the same base and the same decision for one pushed commit; a trailer that is not an ancestor is refused (fails on the base, passes now)",
+          "verifier": {
+            "type": "test_red_green",
+            "test_file": "test/push_base_from_commit.test.mjs",
+            "cmd": "node --test {test}"
+          }
+        },
+        {
+          "statement": "gateAtCommit no longer reads the base from the clone's log",
+          "verifier": {
+            "type": "grep",
+            "file": "src/index.mjs",
+            "pattern": "latestStart\\(root, id\\)",
+            "must": "absent"
+          }
+        }
       ]
     },
     {
@@ -82,10 +160,47 @@
         "Until this contract change, defaults.forbidden.ignore_paths excluded src/**, test/** and hooks/** as a whole, so the scan never looked at the files where a skipped test, a removed assertion or a hook bypass would matter. The contract now lists only the files that legitimately contain those patterns (measured on 2026-12-04 by scanning every tracked line).",
         "Add a test that holds the line: under this repository's proofline.json, an added .skip( in a test file, an added --no-verify in a source file and an added SKIP_HOOKS in a source file are each reported, and every ignore_paths entry matches at least one tracked file that contains a pattern, so the list cannot quietly widen."
       ],
-      "scope": ["test/**"],
+      "scope": [
+        "test/**"
+      ],
       "acceptance": [
-        { "statement": "The self-scan test exists", "verifier": { "type": "file_exists", "path": "test/self_forbidden_scan.test.mjs" } },
-        { "statement": "Under the repository's own rules, skips, hook bypasses and bypass variables in src/ and test/ are reported, and each ignore entry is justified", "cmd": "node --test test/self_forbidden_scan.test.mjs", "expect_exit": 0 }
+        {
+          "statement": "The self-scan test exists",
+          "verifier": {
+            "type": "file_exists",
+            "path": "test/self_forbidden_scan.test.mjs"
+          }
+        },
+        {
+          "statement": "Under the repository's own rules, skips, hook bypasses and bypass variables in src/ and test/ are reported, and each ignore entry is justified",
+          "cmd": "node --test test/self_forbidden_scan.test.mjs",
+          "expect_exit": 0
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "title": "contract propose stores an approvable proposal with a reproducible hash",
+      "description": [
+        "src/signature.mjs proposeContract hashes a `diff -u` of HEAD's proofline.json against the working copy. The diff header carries a temporary file name and a time, so each run over the same bytes prints a different hash (measured 2026-12-04: 0d39d1b8... and 6bb1f08f... for identical bytes), and it writes proposals/<hash>.diff, which contract approve never reads: approve reads proposals/<sha256 of the whole contract>.",
+        "Make proposeContract store the working contract's bytes as proposals/<sha256 of those bytes>, the form plan --by human already writes, and print that hash, so the same bytes always give the same hash and approve can apply them. proofline.json is still never changed by propose."
+      ],
+      "scope": [
+        "src/**",
+        "bin/**",
+        "test/**",
+        "README.md",
+        "docs/**"
+      ],
+      "acceptance": [
+        {
+          "statement": "Two runs of contract propose over the same working contract print the same hash, equal to the sha256 of those bytes; proposals/<hash> holds the bytes and proofline.json is unchanged (fails on the base, passes now)",
+          "verifier": {
+            "type": "test_red_green",
+            "test_file": "test/contract_propose_hash.test.mjs",
+            "cmd": "node --test {test}"
+          }
+        }
       ]
     }
   ]
